@@ -6,7 +6,7 @@ import type { AgentInfo, Notice } from '../../shared/types';
 import { AccountsService } from '../accounts/service';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';
-import { Office } from '../model/office';
+import { DONE_GRACE_MS, Office } from '../model/office';
 import { appendLines, L, tempDir, writeLines } from '../test/fixtures';
 import { ClaudeWatcher, encodeCwd } from './watcher';
 
@@ -231,7 +231,7 @@ describe('ClaudeWatcher', () => {
     c.poll();
     expect(c.agent('sess-a:f1')!.status).toBe('done');
     expect(c.notices.at(-1)?.text).toBe(`📦 ${sub.name} entregou “Mapear arquivos” para ${main.name}`);
-    c.advance(26_000);
+    c.advance(DONE_GRACE_MS + 1_000);
     c.poll();
     expect(c.agent('sess-a:f1')).toBeUndefined();
   });

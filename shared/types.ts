@@ -451,6 +451,10 @@ export interface ModSummary {
   /** Agentes presentes e quantos estão trabalhando. */
   agents: number;
   working: number;
+  /** Subagentes presentes (fora de `agents`, que conta só os principais). */
+  subagents: number;
+  /** Quantos agentes (principais e subagentes) estão com comando em segundo plano (status shell). */
+  shell: number;
   /** Quem precisa de você, de quem espera há mais tempo para quem espera há menos. */
   waiting: ModWaitingAgent[];
 }

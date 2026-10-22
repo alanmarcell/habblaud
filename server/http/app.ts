@@ -256,7 +256,15 @@ export function modSummary(
       since: a.statusSince,
       answerable: !!a.permission,
     }));
-  return { version, agents: present.length, working: present.filter((a) => a.status === 'working').length, waiting };
+  const mains = present.filter((a) => a.kind === 'main');
+  return {
+    version,
+    agents: mains.length,
+    working: present.filter((a) => a.status === 'working').length,
+    subagents: present.length - mains.length,
+    shell: present.filter((a) => a.status === 'shell').length,
+    waiting,
+  };
 }
 
 /** Devolve um handler que trata /api/* e responde false para o resto. */

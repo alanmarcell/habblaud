@@ -35,7 +35,8 @@ import { tr } from '../../shared/i18n';
 import type { WorldMeta } from '../../shared/world/api';
 
 export const OFFLINE_GRACE_MS = 20_000;
-export const DONE_GRACE_MS = 25_000;
+/** Quanto um agente concluído segue visível sob o pai (env DONE_GRACE_MS; padrão 5 min). */
+export const DONE_GRACE_MS = Number(process.env.DONE_GRACE_MS) || 300_000;
 export const SLOT_COOLDOWN_MS = 30_000;
 export const NOTICE_DEDUPE_MS = 10_000;
 /** Aviso "está esperando o shell": no máximo um a cada 10 min por agente. */

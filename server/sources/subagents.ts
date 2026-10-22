@@ -24,8 +24,8 @@ export interface SubagentMeta {
 
 /** Sem escrita há 5 s depois de um end_turn: concluiu. */
 export const END_TURN_QUIET_MS = 5_000;
-/** Sem escrita há 120 s: concluiu (ou travou). */
-export const IDLE_TIMEOUT_MS = 120_000;
+/** Sem escrita há 10 min (env IDLE_TIMEOUT_MS): concluiu (ou travou). */
+export const IDLE_TIMEOUT_MS = Number(process.env.IDLE_TIMEOUT_MS) || 600_000;
 /** Com uma ferramenta em andamento (ex.: comando longo), espera mais antes de desistir. */
 export const PENDING_TOOL_TIMEOUT_MS = 600_000;
 /** No boot, só entram subagentes escritos nos últimos 90 s. */

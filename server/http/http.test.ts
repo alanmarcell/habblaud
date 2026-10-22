@@ -361,7 +361,7 @@ describe('GET /api/mod/summary (mod do Claude Code)', () => {
 
   it('sem parâmetros: o escritório inteiro (presentes, trabalhando, quem espera do mais antigo ao mais novo)', async () => {
     const s = await summary();
-    expect(s).toMatchObject({ version: '9.9.9', agents: 4, working: 1 });
+    expect(s).toMatchObject({ version: '9.9.9', agents: 3, subagents: 1, shell: 0, working: 1 });
     expect(s.waiting.map((w) => w.id).sort()).toEqual(['.claude:2', 's1:a1']);
     const app = s.waiting.find((w) => w.id === '.claude:2')!;
     expect(app).toEqual({ id: '.claude:2', name: app.name, room: 'app', account: '.claude', waitingFor: 'responder no terminal', since: app.since, answerable: false });
@@ -375,7 +375,7 @@ describe('GET /api/mod/summary (mod do Claude Code)', () => {
     expect(s.waiting.map((w) => w.id)).toEqual(['.claude:2']);
     // Só a sessão (sem conta) também basta; só a conta não exclui nada.
     expect((await summary('?session=s1')).agents).toBe(1);
-    expect((await summary('?account=.claude')).agents).toBe(4);
+    expect((await summary('?account=.claude')).agents).toBe(3);
   });
 
   it('answerable = há pedido de permissão para responder pelo escritório', async () => {
@@ -391,7 +391,7 @@ describe('GET /api/mod/summary (mod do Claude Code)', () => {
     expect(snap.agents.some((a) => a.id.startsWith('demo:'))).toBe(true);
     env.office.closeMain('.claude-conta2:3');
     const s = await summary();
-    expect(s.agents).toBe(3);
+    expect(s.agents).toBe(2);
     expect(s.waiting.every((w) => !w.id.startsWith('demo:'))).toBe(true);
   });
 

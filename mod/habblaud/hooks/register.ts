@@ -67,6 +67,8 @@ export interface Summary {
   version: string
   agents: number
   working: number
+  subagents: number
+  shell: number
   waiting: WaitingAgent[]
 }
 
@@ -212,7 +214,7 @@ export function parseSummary(text: string): Summary | undefined {
     if (typeof w.since === 'number' && Number.isFinite(w.since)) agent.since = w.since
     waiting.push(agent)
   }
-  return { version: str(r.version) ?? '?', agents: count(r.agents), working: count(r.working), waiting }
+  return { version: str(r.version) ?? '?', agents: count(r.agents), working: count(r.working), subagents: count(r.subagents), shell: count(r.shell), waiting }
 }
 
 /** A linha embaixo do prompt: undefined quando ninguém (além desta sessão) precisa de você. */
@@ -229,7 +231,7 @@ export function statusText(waiting: readonly WaitingAgent[]): string | undefined
 export function summaryText(s: Summary, url: string): string {
   const agents = s.agents === 1 ? '1 agente' : `${s.agents} agentes`
   const waiting = s.waiting.length === 0 ? 'ninguém precisa de você' : s.waiting.length === 1 ? '1 precisa de você' : `${s.waiting.length} precisam de você`
-  const lines = [`Habblaud ${s.version} em ${url}`, `${agents} · ${s.working} trabalhando · ${waiting}`]
+  const lines = [`Habblaud ${s.version} em ${url}`, `${agents}${s.subagents > 0 ? ` + ${s.subagents} subagentes` : ''} · ${s.working} trabalhando${s.shell > 0 ? ` · ${s.shell} em segundo plano` : ''} · ${waiting}`]
   for (const w of s.waiting) lines.push(`✋ ${w.name} (${w.room}): ${w.waitingFor}${w.answerable ? ' · dá para responder pelo escritório' : ''}`)
   return lines.join('\n')
 }
