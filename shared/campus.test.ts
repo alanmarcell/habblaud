@@ -58,13 +58,13 @@ describe('planta do campus', () => {
     expect(v.agents[0].seed).toBe(42);
   });
 
-  it('campus único: cada estrutura em vagas fixas, com jardim entre elas e sem empurrar a vizinha', () => {
+  it('campus único: estruturas nas duas fileiras em volta do jardim, em vagas fixas', () => {
     let p = addStructure(defaultCampus(), 'Acme', 'predio', 30, 0);
     p = assignProject(p, 'acme', '*/acme*');
     const room = (id: string, path: string) => ({ id, path, name: id }) as never;
     const slots = (rooms: never[]) => Object.fromEntries(campusView(p, { rooms, agents: [] } as never).rooms.map((r) => [r.id, r.campusSlot]));
-    expect(slots([room('o', '/x/o'), room('b', '/x/acme')])).toEqual({ o: 0, b: 8 });
-    expect(slots([room('o', '/x/o'), room('o2', '/x/o2'), room('b', '/x/acme')]).b).toBe(8);
+    expect(slots([room('o', '/x/o'), room('b', '/x/acme')])).toEqual({ o: 2, b: 1002 });
+    expect(slots([room('o', '/x/o'), room('o2', '/x/o2'), room('b', '/x/acme')]).b).toBe(1002);
   });
 
   it('personagem com sala trabalha na sala fixa da estrutura dele, com os subagentes', () => {

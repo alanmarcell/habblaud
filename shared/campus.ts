@@ -296,24 +296,29 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
 /** Vagas reservadas por estrutura e jardim entre elas: abrir uma sala não empurra as estruturas vizinhas. */
 const WING_SLOTS = 6;
 const GARDEN_SLOTS = 2;
+/** Fileira de baixo (ver BAND2_SLOT em client/src/world/constants.ts). */
+const BAND2_SLOT = 1000;
+/** As vagas 0 e 1 de cada fileira ficam livres: é por ali que se chega ao jardim central. */
+const FIRST_SLOT = 2;
 
 /**
- * Campus único: núcleo comum e, ao longo do mesmo corredor, cada estrutura em vagas fixas, com um jardim entre elas.
- * Projetos sem estrutura ficam no fim. Só muda o que o navegador desenha.
+ * Campus único: prédios em duas fileiras, em volta do jardim central. O núcleo comum abre a de cima e as estruturas se
+ * alternam entre as fileiras, em vagas fixas. Projetos sem estrutura ficam na fileira mais curta. Só muda o que o
+ * navegador desenha.
  */
 export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapshot {
   const rooms: RoomInfo[] = [];
-  let next = 0;
-  const wing = (group: RoomInfo[]) => {
+  const next = [FIRST_SLOT, FIRST_SLOT];
+  const wing = (group: RoomInfo[], band: 0 | 1) => {
     if (!group.length) return;
-    group.forEach((r, i) => rooms.push({ ...r, slot: next + i, campusSlot: next + i }));
-    const size = Math.max(WING_SLOTS, group.length + (group.length % 2));
-    next += size + GARDEN_SLOTS;
+    const base = band * BAND2_SLOT;
+    group.forEach((r, i) => rooms.push({ ...r, slot: base + next[band] + i, campusSlot: base + next[band] + i }));
+    next[band] += Math.max(WING_SLOTS, group.length + (group.length % 2)) + GARDEN_SLOTS;
   };
-  for (const s of plan.estruturas) {
+  plan.estruturas.forEach((s, i) => {
     const v = structureView(plan, snap, s.id).rooms;
-    wing(v.map((r) => ({ ...r, name: `${s.nome} · ${r.name}` })));
-  }
-  wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)));
+    wing(v.map((r) => ({ ...r, name: `${s.nome} · ${r.name}` })), i % 2 === 0 ? 0 : 1);
+  });
+  wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)), next[0] <= next[1] ? 0 : 1);
   return { ...snap, rooms, agents: seatCharacters(plan, snap.agents) };
 }
