@@ -20,6 +20,7 @@ import { describeStateMigration, legacyEnvWarning, migrateLegacyStateDir } from 
 import { errMsg, log } from './log';
 import { NameStore } from './model/names';
 import { Office } from './model/office';
+import { CampusStore } from './campus/store';
 import { RoomAliases } from './model/room-aliases';
 import { createPtyRoutes } from './http/pty';
 import { claudeBinFrom, isExecutableFile, loadPty, PtyManager, type ScreenFactory, type SpawnPty } from './pty/manager';
@@ -339,6 +340,7 @@ const ticker = setInterval(() => {
 }, 250);
 
 const api = createApiHandler({
+  campus: new CampusStore(join(config.dataDir, 'campus.json')),
   renameRoom: (id, name) => {
     const path = office.roomPath(id);
     if (!path) return undefined;

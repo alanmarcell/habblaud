@@ -2,6 +2,8 @@
 // Implementação: client/src/world/index.ts -> createWorld().
 // Regra: mudanças aqui devem ser ADITIVAS.
 
+import type { OfficeSnapshot } from '../../../shared/types';
+
 export type Selection = { type: 'agent'; id: string } | { type: 'room'; id: string } | null;
 
 export interface WorldOptions {
@@ -63,6 +65,8 @@ export interface WorldApi {
   onHover(cb: (agentId: string | null) => void): () => void;
   focusAgent(id: string, opts?: { follow?: boolean }): void;
   focusRoom(id: string): void;
+  /** (Opcional, aditivo) O que o mundo desenha do snapshot (ex.: só um prédio da planta); null volta a tudo. Recomeça o desenho. */
+  setView?(view: ((snap: OfficeSnapshot) => OfficeSnapshot) | null): void;
   /** Enquadra o prédio inteiro. */
   overview(): void;
   zoomBy(factor: number): void;

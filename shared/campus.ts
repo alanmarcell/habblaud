@@ -1,0 +1,299 @@
+// Planta do campus: empresas (prédios e terrenos), salas fixas e temas. O arquivo <dataDir>/campus.json e a tela são
+// reflexo um do outro: a tela só altera a planta por estas funções puras, e o servidor valida tudo com parseCampus.
+import type { AppearanceParts } from './appearance';
+import { parseAppearanceParts } from './appearance';
+import { tr } from './i18n';
+import type { AgentInfo, OfficeSnapshot, RoomInfo } from './types';
+
+export interface CampusTheme {
+  parede: string;
+  piso: string;
+  fiosSoltos?: boolean;
+  /** Muda os móveis da sala no escritório, não só as cores. */
+  estilo?: 'executivo' | 'tecnico';
+}
+
+export interface CampusRoom {
+  id: string;
+  nome: string;
+  /** Sem tema: herda o da estrutura. */
+  tema?: string;
+}
+
+/** `predio` tem forma fixa; `terreno` é aberto: o que nasce nele pode sair depois e virar estrutura própria. */
+export type CampusKind = 'predio' | 'terreno';
+
+export interface CampusStructure {
+  id: string;
+  nome: string;
+  tipo: CampusKind;
+  tema: string;
+  /** Posição e tamanho em células da planta; (0, 0) é o centro do jardim. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  salas: CampusRoom[];
+  /** Pastas de projeto que caem aqui, com `*` como curinga. Vence o padrão mais longo que casar. */
+  projetos: string[];
+}
+
+/** Personagem fixo: a sessão cujo título casa com `sessao` (com `*`) tem sempre esta cara. */
+export interface CampusCharacter {
+  sessao: string;
+  nome: string;
+  seed: number;
+  look?: 'f' | 'm';
+  parts?: AppearanceParts;
+}
+
+export interface CampusPlan {
+  versao: 1;
+  temas: Record<string, CampusTheme>;
+  estruturas: CampusStructure[];
+  personagens?: CampusCharacter[];
+}
+
+export const GARDEN = { x: -6, y: -4, w: 12, h: 8 } as const;
+/** Limite da planta em células, a partir do centro. */
+export const CAMPUS_LIMIT = 60;
+const NEW_W = 14;
+const NEW_H = 10;
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+export function defaultCampus(): CampusPlan {
+  return {
+    versao: 1,
+    temas: {
+      generico: { parede: '#dfe6ea', piso: '#cdb892' },
+      tecnico: { parede: '#20252b', piso: '#2e343b', fiosSoltos: true },
+      executivo: { parede: '#6b4a34', piso: '#7c1f2b', estilo: 'executivo' },
+      design: { parede: '#f4f1ea', piso: '#efe6d6' },
+    },
+    estruturas: [
+      { id: 'escritorio', nome: tr('Escritório'), tipo: 'predio', tema: 'generico', x: 8, y: -5, w: 14, h: 10, salas: [], projetos: ['*'] },
+    ],
+  };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isCell = (v: unknown): v is number => Number.isInteger(v) && Math.abs(v as number) <= CAMPUS_LIMIT;
+const isSize = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 4 && (v as number) <= CAMPUS_LIMIT;
+const isName = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 60;
+
+export type CampusParse = { ok: true; plan: CampusPlan } | { ok: false; error: string };
+
+/** Valida a planta. Campos desconhecidos ficam guardados: a tela nunca apaga o que veio à mão no arquivo. */
+export function parseCampus(raw: unknown): CampusParse {
+  const bad = (error: string): CampusParse => ({ ok: false, error });
+  if (!isObject(raw) || raw.versao !== 1) return bad(tr('a planta precisa de "versao": 1'));
+  if (!isObject(raw.temas) || !Array.isArray(raw.estruturas)) return bad(tr('a planta precisa de "temas" e "estruturas"'));
+  for (const [id, t] of Object.entries(raw.temas)) {
+    if (!isObject(t) || !COLOR.test(String(t.parede)) || !COLOR.test(String(t.piso))) return bad(tr('tema "{0}": parede e piso precisam ser cores #rrggbb', [id]));
+    if (t.estilo !== undefined && t.estilo !== 'executivo' && t.estilo !== 'tecnico') return bad(tr('tema "{0}": estilo desconhecido', [id]));
+  }
+  const temas = raw.temas as Record<string, CampusTheme>;
+  const seen = new Set<string>();
+  for (const s of raw.estruturas as unknown[]) {
+    if (!isObject(s) || !isName(s.id) || !isName(s.nome)) return bad(tr('toda estrutura precisa de "id" e "nome"'));
+    const id = s.id;
+    if (seen.has(id)) return bad(tr('estrutura repetida: "{0}"', [id]));
+    seen.add(id);
+    if (s.tipo !== 'predio' && s.tipo !== 'terreno') return bad(tr('estrutura "{0}": tipo precisa ser "predio" ou "terreno"', [id]));
+    if (typeof s.tema !== 'string' || !temas[s.tema]) return bad(tr('estrutura "{0}": tema desconhecido', [id]));
+    if (!isCell(s.x) || !isCell(s.y) || !isSize(s.w) || !isSize(s.h)) return bad(tr('estrutura "{0}": posição ou tamanho inválido', [id]));
+    if (!Array.isArray(s.salas) || !Array.isArray(s.projetos) || !s.projetos.every((p) => typeof p === 'string' && p)) {
+      return bad(tr('estrutura "{0}": precisa de "salas" e "projetos"', [id]));
+    }
+    const rooms = new Set<string>();
+    for (const r of s.salas as unknown[]) {
+      if (!isObject(r) || !isName(r.id) || !isName(r.nome) || rooms.has(r.id)) return bad(tr('estrutura "{0}": sala inválida ou repetida', [id]));
+      if (r.tema !== undefined && (typeof r.tema !== 'string' || !temas[r.tema])) return bad(tr('estrutura "{0}": sala com tema desconhecido', [id]));
+      rooms.add(r.id);
+    }
+  }
+  if (raw.personagens !== undefined) {
+    if (!Array.isArray(raw.personagens)) return bad(tr('"personagens" precisa ser uma lista'));
+    for (const c of raw.personagens as unknown[]) {
+      if (!isObject(c) || typeof c.sessao !== 'string' || !c.sessao || !isName(c.nome) || !Number.isInteger(c.seed)) {
+        return bad(tr('todo personagem precisa de "sessao", "nome" e "seed"'));
+      }
+      if (c.parts !== undefined && !parseAppearanceParts(c.parts)) return bad(tr('personagem "{0}": peças inválidas', [c.nome]));
+    }
+  }
+  return { ok: true, plan: raw as unknown as CampusPlan };
+}
+
+function patternMatches(pattern: string, path: string): boolean {
+  const re = pattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+  return new RegExp(`^${re}$`).test(path);
+}
+
+/** Estrutura de uma pasta de projeto: a do padrão mais longo que casar (o mesmo caminho cai sempre no mesmo lugar). */
+export function structureForPath(plan: CampusPlan, path: string): CampusStructure | undefined {
+  let best: CampusStructure | undefined;
+  let bestLen = -1;
+  for (const s of plan.estruturas) {
+    for (const p of s.projetos) {
+      if (p.length > bestLen && patternMatches(p, path)) {
+        best = s;
+        bestLen = p.length;
+      }
+    }
+  }
+  return best;
+}
+
+function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Cabe aqui? Dentro da planta, fora do jardim e sem encostar por cima de outra estrutura. */
+export function canPlace(plan: CampusPlan, rect: { x: number; y: number; w: number; h: number }, ignoreId?: string): boolean {
+  if (Math.abs(rect.x) > CAMPUS_LIMIT || Math.abs(rect.y) > CAMPUS_LIMIT || rect.x + rect.w > CAMPUS_LIMIT || rect.y + rect.h > CAMPUS_LIMIT) return false;
+  if (overlaps(rect, GARDEN)) return false;
+  return plan.estruturas.every((s) => s.id === ignoreId || !overlaps(rect, s));
+}
+
+/** Primeira posição livre em volta de (x, y), em espiral quadrada. */
+function freeSpot(plan: CampusPlan, x: number, y: number, w: number, h: number): { x: number; y: number } | null {
+  for (let r = 0; r <= CAMPUS_LIMIT * 2; r += 2) {
+    for (let dy = -r; dy <= r; dy += 2) {
+      for (let dx = -r; dx <= r; dx += 2) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (canPlace(plan, { x: x + dx, y: y + dy, w, h })) return { x: x + dx, y: y + dy };
+      }
+    }
+  }
+  return null;
+}
+
+function slug(name: string, taken: ReadonlySet<string>): string {
+  const base = name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item';
+  let id = base;
+  for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+function mapStructure(plan: CampusPlan, id: string, fn: (s: CampusStructure) => CampusStructure): CampusPlan {
+  return { ...plan, estruturas: plan.estruturas.map((s) => (s.id === id ? fn(s) : s)) };
+}
+
+export function addStructure(plan: CampusPlan, nome: string, tipo: CampusKind, x: number, y: number): CampusPlan {
+  const at = freeSpot(plan, x, y, NEW_W, NEW_H);
+  if (!at) return plan;
+  const id = slug(nome, new Set(plan.estruturas.map((s) => s.id)));
+  const tema = plan.temas.generico ? 'generico' : Object.keys(plan.temas)[0];
+  return { ...plan, estruturas: [...plan.estruturas, { id, nome, tipo, tema, ...at, w: NEW_W, h: NEW_H, salas: [], projetos: [] }] };
+}
+
+export function moveStructure(plan: CampusPlan, id: string, x: number, y: number): CampusPlan {
+  return mapStructure(plan, id, (s) => ({ ...s, x, y }));
+}
+
+export function renameStructure(plan: CampusPlan, id: string, nome: string): CampusPlan {
+  return mapStructure(plan, id, (s) => ({ ...s, nome }));
+}
+
+export function setStructureTheme(plan: CampusPlan, id: string, tema: string): CampusPlan {
+  return mapStructure(plan, id, (s) => ({ ...s, tema }));
+}
+
+export function removeStructure(plan: CampusPlan, id: string): CampusPlan {
+  return { ...plan, estruturas: plan.estruturas.filter((s) => s.id !== id) };
+}
+
+export function addRoom(plan: CampusPlan, id: string, nome: string): CampusPlan {
+  return mapStructure(plan, id, (s) => ({ ...s, salas: [...s.salas, { id: slug(nome, new Set(s.salas.map((r) => r.id))), nome }] }));
+}
+
+export function removeRoom(plan: CampusPlan, id: string, roomId: string): CampusPlan {
+  return mapStructure(plan, id, (s) => ({ ...s, salas: s.salas.filter((r) => r.id !== roomId) }));
+}
+
+/** Liga uma pasta de projeto a uma estrutura, tirando o caminho exato de onde estava. */
+export function assignProject(plan: CampusPlan, id: string, path: string): CampusPlan {
+  return {
+    ...plan,
+    estruturas: plan.estruturas.map((s) => {
+      const rest = s.projetos.filter((p) => p !== path);
+      return { ...s, projetos: s.id === id ? [...rest, path] : rest };
+    }),
+  };
+}
+
+/** A sala que nasceu num terreno sai e vira estrutura própria ao lado, levando o tema que usava. */
+export function promoteRoom(plan: CampusPlan, id: string, roomId: string): CampusPlan {
+  const from = plan.estruturas.find((s) => s.id === id);
+  const room = from?.salas.find((r) => r.id === roomId);
+  if (!from || !room) return plan;
+  const without = removeRoom(plan, id, roomId);
+  const at = freeSpot(without, from.x + from.w + 2, from.y, NEW_W, NEW_H);
+  if (!at) return plan;
+  const newId = slug(room.nome, new Set(plan.estruturas.map((s) => s.id)));
+  return {
+    ...without,
+    estruturas: [
+      ...without.estruturas,
+      { id: newId, nome: room.nome, tipo: 'predio', tema: room.tema ?? from.tema, ...at, w: NEW_W, h: NEW_H, salas: [], projetos: [] },
+    ],
+  };
+}
+
+function hashId(id: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Aplica os personagens fixos: mesmo título de sessão, mesma cara e nome em todo o Habblaud. */
+export function applyCharacters(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapshot {
+  const list = plan.personagens;
+  if (!list?.length) return snap;
+  const agents = snap.agents.map((a): AgentInfo => {
+    const c = a.kind === 'main' && a.title ? list.find((p) => patternMatches(p.sessao, a.title!)) : undefined;
+    return c ? { ...a, name: c.nome, seed: c.seed, look: c.look ?? a.look, parts: c.parts } : a;
+  });
+  return { ...snap, agents };
+}
+
+/** O escritório visto de dentro de uma estrutura: as salas fixas dela, os projetos que caem nela e os seus agentes. */
+export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string): OfficeSnapshot {
+  const s = plan.estruturas.find((e) => e.id === id);
+  if (!s) return snap;
+  const base = plan.temas[s.tema];
+  const fixed = s.salas.map((r, i): RoomInfo => {
+    const roomId = `campus:${s.id}:${r.id}`;
+    return { id: roomId, name: r.nome, path: '', slot: i, seed: hashId(roomId), createdAt: 0, campusTheme: plan.temas[r.tema ?? s.tema] ?? base };
+  });
+  const live = snap.rooms
+    .filter((r) => structureForPath(plan, r.path)?.id === id)
+    .map((r, i): RoomInfo => ({ ...r, slot: fixed.length + i, campusTheme: base }));
+  const ids = new Set(live.map((r) => r.id));
+  return { ...snap, rooms: [...fixed, ...live], agents: snap.agents.filter((a) => ids.has(a.roomId)) };
+}
+
+/** Vagas reservadas por estrutura e jardim entre elas: abrir uma sala não empurra as estruturas vizinhas. */
+const WING_SLOTS = 6;
+const GARDEN_SLOTS = 2;
+
+/**
+ * Campus único: núcleo comum e, ao longo do mesmo corredor, cada estrutura em vagas fixas, com um jardim entre elas.
+ * Projetos sem estrutura ficam no fim. Só muda o que o navegador desenha.
+ */
+export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapshot {
+  const rooms: RoomInfo[] = [];
+  let next = 0;
+  const wing = (group: RoomInfo[]) => {
+    if (!group.length) return;
+    group.forEach((r, i) => rooms.push({ ...r, slot: next + i, campusSlot: next + i }));
+    const size = Math.max(WING_SLOTS, group.length + (group.length % 2));
+    next += size + GARDEN_SLOTS;
+  };
+  for (const s of plan.estruturas) {
+    const v = structureView(plan, snap, s.id).rooms;
+    wing(v.map((r) => ({ ...r, name: `${s.nome} · ${r.name}` })));
+  }
+  wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)));
+  return { ...snap, rooms };
+}

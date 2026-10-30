@@ -205,6 +205,10 @@ export interface RoomInfo {
   /** Semente para cores/decoração determinísticas. */
   seed: number;
   createdAt: number;
+  /** Cor da planta do campus para esta sala (só no navegador; o servidor nunca preenche). */
+  campusTheme?: { parede: string; piso: string; fiosSoltos?: boolean; estilo?: 'executivo' | 'tecnico' };
+  /** Vaga fixa na planta do campus (só no navegador): a sala não se muda para preencher buracos. */
+  campusSlot?: number;
   /** Efeito visual temporário na sala (eventos do GitHub detectados nos transcripts; ver shared/github.ts). */
   effect?: RoomEffect;
 }

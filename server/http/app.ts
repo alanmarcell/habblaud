@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
 import type { AccessInfo, AgentInfo, ModSummary, OfficeSnapshot, SourceInfo, UpdateStatus } from '../../shared/types';
 import type { AccountsService } from '../accounts/service';
+import type { CampusStore } from '../campus/store';
 import { handleCodexEvent } from '../codex/http';
 import type { DayStatsService } from '../history/daystats';
 import type { Office } from '../model/office';
@@ -77,6 +78,8 @@ export interface ApiDeps {
   files?: FileFetcher;
   /** Renomeia a sala (POST /api/rooms/rename {id, name}; vazio volta ao padrão). Devolve o nome em uso, ou undefined se a sala não existe. */
   renameRoom?: (id: string, name: string) => string | undefined;
+  /** Planta do campus (GET e PUT /api/campus; campus/store.ts). Só pela porta local com Host local: tem os caminhos dos projetos. */
+  campus?: CampusStore;
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
   /** Verificação de versão nova no GitHub (GET /api/updates, POST /api/updates/check; updates/checker.ts). */
@@ -348,6 +351,27 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
         req.resume();
         sendJson(res, 403, { error: { code: 'local_only', message: tr('o Habblaud World só é usado pelo próprio computador (http://localhost)') } });
       } else deps.world(req, res, url);
+      return true;
+    }
+    if (path === '/api/campus') {
+      const campus = deps.campus;
+      if (!campus) {
+        req.resume();
+        sendJson(res, 404, { error: tr('rota desconhecida') });
+      } else if (isRemote(req) || !isLoopbackHost(req.headers.host)) {
+        req.resume();
+        sendJson(res, 403, { error: tr('a planta só abre pelo próprio computador (http://localhost)') });
+      } else if (isRead) sendJson(res, 200, campus.read());
+      else if (method === 'PUT') {
+        readJson(req)
+          .then((body) => {
+            const b = body as { plan?: unknown; rev?: unknown } | null;
+            const r = campus.write(b?.plan, b?.rev);
+            if (r.ok) sendJson(res, 200, r.state);
+            else sendJson(res, r.status, { error: r.error, state: campus.read() });
+          })
+          .catch((err) => fail(res, err));
+      } else methodNotAllowed(res, 'GET, PUT');
       return true;
     }
     if (path === '/api/stream') {

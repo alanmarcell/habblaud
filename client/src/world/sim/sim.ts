@@ -257,8 +257,20 @@ export class Sim {
     } catch {
       theme = FALLBACK_THEME;
     }
+    if (r.campusTheme) {
+      theme = {
+        ...theme,
+        carpet: r.campusTheme.piso,
+        carpet2: r.campusTheme.piso,
+        wall: { ...theme.wall, base: r.campusTheme.parede, pattern: r.campusTheme.estilo === 'executivo' ? 'wood_panel' : 'plain' },
+        estilo: r.campusTheme.estilo ?? (r.campusTheme.fiosSoltos ? 'tecnico' : undefined),
+        ...(r.campusTheme.estilo === 'executivo' ? { deskVariant: 'dark', chairVariant: 'black' } : {}),
+      };
+    }
     // a primeira vaga livre do prédio (o slot do servidor só dá a ordem de chegada)
-    const slot = this.freeSlot();
+    const pinned = r.campusSlot;
+    const taken = pinned !== undefined && [...this.rooms.values()].some((o) => o.phase !== 'gone' && o.slot === pinned);
+    const slot = pinned !== undefined && !taken ? pinned : this.freeSlot();
     const layout = layoutProjectRoom({ id: r.id, slot, seed: r.seed }, theme);
     const rs = new RoomState(r, theme, layout, first ? 'ready' : 'building', now, first, slot);
     this.rooms.set(r.id, rs);
@@ -648,6 +660,13 @@ export class Sim {
    * vez, só sala pronta e com a sessão aberta; o prédio encolhe quando o endereço antigo é desmontado.
    */
   private compact(now: number): void {
+    // planta do campus: cada sala tem vaga certa e os buracos são os jardins entre as estruturas
+    const all = [...this.rooms.values()];
+    if (all.some((r) => r.info.campusSlot !== undefined)) {
+      const r = all.find((o) => !o.ghost && o.listed && o.phase === 'ready' && o.info.campusSlot !== undefined && o.info.campusSlot !== o.slot && !all.some((x) => x.phase !== 'gone' && x.slot === o.info.campusSlot));
+      if (r) this.moveRoom(r, r.info.campusSlot!, now);
+      return;
+    }
     const free = this.freeSlot();
     let far: RoomState | null = null;
     for (const r of this.rooms.values()) {

@@ -1,3 +1,4 @@
+import type { OfficeSnapshot } from '../../../shared/types';
 // Mundo do escritório: liga a simulação (sim/), o desenho (render/), a câmera e a entrada,
 // e implementa o contrato WorldApi consumido pela UI.
 import * as artModule from '../art';
@@ -246,10 +247,12 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
 
   // ------------------------------------------------------------------ dados
 
+  let view: ((snap: OfficeSnapshot) => OfficeSnapshot) | null = null;
   const onSnapshot = () => {
-    const snap = store.snapshot;
-    if (!snap) return;
+    const raw = store.snapshot;
+    if (!raw) return;
     try {
+      const snap = view ? view(raw) : raw;
       // No timelapse, os horários do snapshot vão para o relógio do mundo (world/playback.ts).
       if (playback) sim.applySnapshot(rebaseSnapshot(snap, worldNow - snap.serverTime), worldNow);
       else sim.applySnapshot(snap, Date.now());
@@ -386,6 +389,12 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
   };
 
   return {
+    setView: (next) => {
+      view = next;
+      rebuild();
+      onSnapshot();
+      overview(true);
+    },
     select: (sel, opts) => setSelection(sel, !!opts?.focus),
     getSelection: () => selection,
     onSelect: (cb) => {

@@ -47,6 +47,10 @@ function build(kind: FurnitureKind, variant: string | undefined, state: number, 
       return O.filingCabinet();
     case 'printer':
       return O.printer();
+    case 'server_rack':
+      return O.serverRack();
+    case 'loose_wires':
+      return O.looseWires(seed);
     case 'trash_bin':
       return O.trashBin();
     case 'plant_small':

@@ -11147,3 +11147,31 @@ html.is-replay #world {
 .ui-world-chip__visitors[hidden] {
   display: none;
 }
+
+/* Planta do campus */
+.ui-campus { width: min(1400px, 96vw); height: 92vh; max-width: none; max-height: none; padding: 0; overflow: hidden; color: var(--ui-text); background: var(--ui-bg-solid); border: 1px solid var(--ui-line-strong); }
+.ui-campus[open] { display: flex; flex-direction: column; }
+.ui-campus-head { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--ui-line); }
+.ui-campus-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ui-muted); font-size: 12px; }
+.ui-campus-status.is-error { color: #ff9c8f; white-space: normal; }
+.ui-campus-close, .ui-campus-menu button { color: inherit; font: inherit; cursor: pointer; background: var(--ui-bg-soft); border: 1px solid var(--ui-line-strong); padding: 4px 10px; }
+.ui-campus-loose { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--ui-line); font-size: 12px; }
+.ui-campus-loose[hidden] { display: none; }
+.ui-campus-scroll { flex: 1; overflow: auto; background: #5f9e58; }
+.ui-campus-board { position: relative; background-image: linear-gradient(#ffffff0d 1px, transparent 1px), linear-gradient(90deg, #ffffff0d 1px, transparent 1px); background-size: 16px 16px; }
+.ui-campus-garden { position: absolute; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; background: #4f8f4b; border: 3px solid #3b6e38; }
+.ui-campus-structure { position: absolute; display: flex; flex-direction: column; overflow: hidden; cursor: grab; touch-action: none; user-select: none; background: var(--piso); border: 3px solid var(--parede); box-shadow: 4px 5px 0 #0004; }
+.ui-campus-structure.is-terreno { background: #6bad62; border-style: dashed; box-shadow: none; }
+.ui-campus-structure.is-blocked { outline: 3px solid #ff5d5d; }
+.ui-campus-name { padding: 3px 6px; color: #fff; font-weight: 700; text-align: center; background: var(--parede); text-shadow: 1px 1px 0 #0009; }
+.ui-campus-rooms { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px; padding: 6px; }
+.ui-campus-room { padding: 8px; color: #fff; font-size: 12px; background: var(--piso); border: 2px solid var(--parede); text-shadow: 1px 1px 0 #000a; }
+.ui-campus-room.has-wires { background-image: repeating-linear-gradient(115deg, transparent 0 7px, #f2b63299 7px 8px, transparent 8px 15px, #5db8ff88 15px 16px); }
+.ui-campus-chip { padding: 2px 6px; color: #1a2028; font: inherit; font-size: 12px; cursor: pointer; background: #ffffffd9; border: 1px dashed #333; }
+.ui-campus-menu { position: absolute; z-index: 2; display: flex; flex-direction: column; min-width: 190px; max-height: 60vh; overflow: auto; background: var(--ui-bg-solid); border: 1px solid var(--ui-line-strong); box-shadow: 4px 5px 0 #0006; }
+.ui-campus-menu[hidden] { display: none; }
+.ui-campus-menu button { text-align: left; border: 0; border-bottom: 1px solid var(--ui-line); background: none; }
+.ui-campus-menu button:hover { background: var(--ui-bg-hover); }
+.ui-campus-input { padding: 6px 8px; color: inherit; font: inherit; background: var(--ui-bg-soft); border: 0; }
+.ui-campus-badge { position: fixed; top: 56px; left: 50%; z-index: 30; padding: 4px 10px; color: var(--ui-text); font: inherit; font-size: 12px; cursor: pointer; background: var(--ui-bg-solid); border: 1px solid var(--ui-line-strong); transform: translateX(-50%); }
+.ui-campus-badge[hidden] { display: none; }
