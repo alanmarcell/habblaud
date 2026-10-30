@@ -146,6 +146,8 @@ export type FurnitureKind =
   | 'bookshelf' // 2x1 encostada na parede norte. Livros coloridos.
   | 'filing_cabinet' // 1x1 arquivo de gavetas.
   | 'printer' // 1x1 impressora sobre móvel baixo.
+  | 'server_rack' // 1x1 rack de servidores com luzinhas (salas técnicas).
+  | 'loose_wires' // 2x1 fios soltos no chão (não bloqueia a passagem).
   | 'trash_bin' // 1x1 lixeira pequena (pode ser bem menor que o tile).
   | 'plant_small' // 1x1 vaso pequeno. variants: 'fern' | 'succulent' | 'flower'
   | 'plant_tall' // 1x1 planta alta (até ~2 tiles de altura). variants: 'palm' | 'ficus' | 'monstera' | 'bonsai'
@@ -224,6 +226,8 @@ export const FURNITURE: Readonly<Record<FurnitureKind, FurnitureDef>> = {
   bookshelf: { mount: 'floor', footprint: { w: 2, h: 1 }, blocks: true },
   filing_cabinet: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
   printer: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  server_rack: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  loose_wires: { mount: 'floor', footprint: { w: 2, h: 1 }, blocks: false },
   trash_bin: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
   plant_small: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true, variants: ['fern', 'succulent', 'flower'] },
   plant_tall: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true, variants: ['palm', 'ficus', 'monstera', 'bonsai'] },
@@ -318,6 +322,8 @@ export interface RoomTheme {
   accent: string;
   deskVariant: string;
   chairVariant: string;
+  /** Sala com cara própria (planta do campus): muda móveis e cantos, não só as cores. */
+  estilo?: 'executivo' | 'tecnico';
 }
 
 /** Ícones pixel art pequenos (~8–12px) para estados acima da cabeça. */

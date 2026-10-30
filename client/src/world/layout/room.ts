@@ -30,7 +30,7 @@ const BEANBAGS = ['red', 'blue', 'yellow', 'green'] as const;
 /** Canto de reunião (assentos extras para subagentes). */
 export type MeetingStyle = 'table' | 'round' | 'lounge';
 /** Canto da parte de baixo da sala (linhas 9–10). */
-export type CornerStyle = 'rest' | 'print' | 'green' | 'standdesk' | 'stands';
+export type CornerStyle = 'rest' | 'print' | 'green' | 'standdesk' | 'stands' | 'racks';
 
 /** Variações sorteadas pela semente (exportado para testes). */
 export interface RoomVariant {
@@ -72,6 +72,14 @@ export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout
   const rng = mulberry32(room.seed ^ 0x5eed);
   const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(rng() * arr.length) % arr.length];
   const v = roomVariant(room.seed);
+  if (theme.estilo === 'executivo') {
+    v.meeting = 'lounge';
+    v.left = 'green';
+    v.right = 'green';
+  } else if (theme.estilo === 'tecnico') {
+    v.left = 'racks';
+    v.right = 'racks';
+  }
   const b = new AreaBuilder(room.id, 'room', rect);
   const area = b.area;
   area.side = side;
@@ -218,6 +226,12 @@ export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout
         seat('nook', 'beanbag', x0 + 3, 10, 'up', pick(BEANBAGS), { order: o + 0.41 });
         furn('plant_small', x0 + 2, 10, pick(PLANTS_SMALL), { order: o });
         furn('plant_tall', where === 'left' ? x0 : x0 + 4, 10, pick(PLANTS_TALL), { order: o + 0.01 });
+        return;
+      }
+      case 'racks': {
+        // sala técnica: fileira de racks e fios soltos pelo chão
+        for (let i = 0; i < 5; i++) furn('server_rack', x0 + i, 10, undefined, { order: o + i * 0.01 });
+        furn('loose_wires', x0 + 1, 9, undefined, { order: o + 0.06 });
         return;
       }
       case 'print': {

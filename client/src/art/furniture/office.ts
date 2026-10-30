@@ -423,6 +423,39 @@ export function filingCabinet(): BufFurniture {
   return { base: s };
 }
 
+export function serverRack(): BufFurniture {
+  const s = floorSheet(1, 1, 14);
+  const b = s.buf;
+  const m = ramp('#2a3038', 0.06);
+  topFace(b, 1, -13, 14, 3, m);
+  frontFace(b, 1, -10, 14, 25, m);
+  for (let i = 0; i < 6; i++) {
+    const y = -8 + i * 4;
+    b.rect(3, y, 10, 3, '#171b20');
+    b.set(4, y + 1, i % 2 ? '#5dff7a' : '#ffcc33');
+    b.set(6, y + 1, i % 3 ? '#5dff7a' : '#ff5d5d');
+    b.hline(8, 11, y + 1, '#3d4650');
+  }
+  b.outline();
+  contact(b, 0, 13, 16, 4, 0.25);
+  return { base: s };
+}
+
+export function looseWires(seed = 0): BufFurniture {
+  const s = floorSheet(2, 1, 0);
+  const b = s.buf;
+  const colors = ['#ff5d5d', '#ffcc33', '#5db8ff', '#5dff7a'];
+  for (let i = 0; i < 4; i++) {
+    const c = colors[(i + seed) % colors.length];
+    const base = 3 + i * 3;
+    for (let x = 1; x < 31; x++) {
+      const y = base + Math.round(Math.sin((x + i * 7 + seed) / (3 + i)) * 2);
+      b.set(x, Math.max(0, Math.min(15, y)), c);
+    }
+  }
+  return { base: s };
+}
+
 export function printer(): BufFurniture {
   const s = floorSheet(1, 1, 14);
   const b = s.buf;

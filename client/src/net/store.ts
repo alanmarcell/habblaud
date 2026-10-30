@@ -84,6 +84,8 @@ export function mockOptionsFrom(search: string): { speed: number; sessions: numb
 }
 
 export class OfficeStore {
+  private decorator: ((snap: OfficeSnapshot) => OfficeSnapshot) | null = null;
+  private rawSnapshot: OfficeSnapshot | null = null;
   snapshot: OfficeSnapshot | null = null;
   /** Feed global, do mais antigo para o mais recente. */
   feed: FeedItem[] = [];
@@ -383,7 +385,15 @@ export class OfficeStore {
     this.checkBuild(snap.meta.build);
   }
 
-  private setSnapshot(snap: OfficeSnapshot): void {
+  /** Ajusta cada snapshot antes de a interface ver (personagens fixos da planta). Reaplica ao último na hora. */
+  setDecorator(fn: ((snap: OfficeSnapshot) => OfficeSnapshot) | null): void {
+    this.decorator = fn;
+    if (this.rawSnapshot) this.setSnapshot(this.rawSnapshot);
+  }
+
+  private setSnapshot(raw: OfficeSnapshot): void {
+    this.rawSnapshot = raw;
+    const snap = this.decorator ? this.decorator(raw) : raw;
     this.snapshot = snap;
     this.agentIndex = new Map(snap.agents.map((a) => [a.id, a]));
     this.roomIndex = new Map(snap.rooms.map((r) => [r.id, r]));

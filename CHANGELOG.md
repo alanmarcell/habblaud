@@ -10,6 +10,15 @@ do meio (0.**3**.0).
 
 ## [Não lançado]
 
+### Novo
+
+- **Planta do campus.** Um botão novo na barra abre a planta: empresas em prédios ou terrenos em volta de um jardim,
+  com salas e temas. Ela é reflexo do arquivo `campus.json` na pasta de dados: arraste ou use o botão direito para criar,
+  mudar e apagar, ou edite o arquivo e veja a tela mudar sem reiniciar. Cada pasta de projeto cai sempre na mesma empresa.
+  Botão direito › Entrar mostra o escritório em pixel art só daquela estrutura, com as salas fixas e as cores do tema.
+  Com o arquivo, o escritório vira campus: núcleo comum e cada estrutura em vagas fixas no mesmo corredor, com jardim entre elas.
+  Personagens fixos: a lista `personagens` do arquivo dá sempre o mesmo nome e a mesma cara a uma sessão.
+
 ## [1.0.3] - 2026-10-16
 
 ### Corrigido
