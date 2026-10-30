@@ -3310,4 +3310,5 @@ export const EN: Readonly<Record<string, string>> = {
   "personagem \"{0}\": peças inválidas": "character \"{0}\": invalid parts",
   "Dentro de {0}. Voltar ao campus": "Inside {0}. Back to the campus",
   "tema \"{0}\": estilo desconhecido": "theme \"{0}\": unknown style",
+  "personagem \"{0}\": sala desconhecida": "character \"{0}\": unknown room",
 };

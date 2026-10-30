@@ -3327,4 +3327,5 @@ export const FR: Readonly<Record<string, string>> = {
   "personagem \"{0}\": peças inválidas": "personnage \"{0}\" : pièces invalides",
   "Dentro de {0}. Voltar ao campus": "Dans {0}. Retour au campus",
   "tema \"{0}\": estilo desconhecido": "thème \"{0}\" : style inconnu",
+  "personagem \"{0}\": sala desconhecida": "personnage \"{0}\" : salle inconnue",
 };
