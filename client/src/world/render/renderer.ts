@@ -5,9 +5,11 @@ import { TILE, type ArtModule, type CharacterFrameRequest, type IconName, type S
 import type { SeasonalTheme, WorldOptions } from '../api';
 import type { WorldAssets } from '../assets';
 import type { Camera } from '../camera';
-import { BUILDING_H, COL_W, CORE_COLS, CORRIDOR_Y } from '../constants';
-import { layoutExterior, slotShell, type ExteriorLayout, type SlotShell } from '../layout/exterior';
+import { COL_W, CORE_COLS, CORRIDOR_Y } from '../constants';
+import { bandRect, isCoreCell } from '../layout/campus';
+import { layoutCampusExterior, layoutExterior, slotShell, type ExteriorLayout, type SlotShell } from '../layout/exterior';
 import { slotAt } from '../layout/geometry';
+import { campusSlotAt } from '../../../../shared/campus';
 import type { ExteriorProp } from '../layout/types';
 import { screenModeFor } from '../sim/behavior';
 import type { Character } from '../sim/character';
@@ -85,7 +87,7 @@ export class Renderer {
   private base: HTMLCanvasElement | null = null;
   private baseX = 0;
   private baseY = 0;
-  private baseCols = -1;
+  private baseKey = '';
   private layoutVersion = -1;
   private assetsVersion = 0;
   private builtAssetsVersion = 0;
@@ -124,7 +126,7 @@ export class Renderer {
     private readonly camera: Camera,
   ) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
-    this.exterior = layoutExterior(sim.building.cols, sim.building.rect.h > BUILDING_H);
+    this.exterior = layoutExterior(sim.building.cols);
     this.lighting = new Lighting(art, sim);
   }
 
@@ -141,7 +143,7 @@ export class Renderer {
     const themeChanged = theme !== this.theme;
     this.theme = theme;
     const assetsChanged = this.builtAssetsVersion !== this.assetsVersion || themeChanged;
-    if (this.baseCols !== sim.building.cols + sim.building.rect.h * 1000 || assetsChanged) this.buildBase();
+    if (this.baseKey !== (sim.building.campus?.key ?? String(sim.building.cols)) || assetsChanged) this.buildBase();
     if (this.layoutVersion !== sim.layoutVersion || assetsChanged) {
       this.layoutVersion = sim.layoutVersion;
       const want = new Set<string>();
@@ -174,9 +176,9 @@ export class Renderer {
   /** Camada base: área externa, pátios dos slots e fechamentos do corredor. */
   private buildBase(): void {
     const cols = this.sim.building.cols;
-    const band2 = this.sim.building.rect.h > BUILDING_H;
-    this.baseCols = cols + this.sim.building.rect.h * 1000;
-    this.exterior = layoutExterior(cols, band2);
+    const campus = this.sim.building.campus;
+    this.baseKey = campus?.key ?? String(cols);
+    this.exterior = campus ? layoutCampusExterior(this.sim.building.rect, [...campus.bands.map(bandRect), ...this.sim.building.core.map((a) => a.rect)]) : layoutExterior(cols);
     const b = this.exterior.bounds;
     this.baseX = b.x * TILE;
     this.baseY = b.y * TILE;
@@ -193,15 +195,22 @@ export class Renderer {
     for (let x = this.baseX + 4; x < this.baseX + c.width; x += 24) ctx.fillRect(x, ly, 12, 2);
     this.shells = [];
     this.shellWindows = [];
-    for (let col = CORE_COLS; col < cols; col++) {
-      for (const band of band2 ? ([0, 1] as const) : ([0] as const)) {
-        for (const side of ['north', 'south'] as const) {
-          const passage = band2 && col === CORE_COLS && (band === 0) === (side === 'south');
-          const sh = slotShell(slotAt(col, side, band), col === cols - 1, passage);
-          this.shells.push(sh);
-          paintShell(this.art, ctx, sh.floors, sh.walls);
-          for (const w of sh.windows) this.shellWindows.push(toWallVis(w, `shell:${sh.slot}`));
+    const addShell = (sh: SlotShell) => {
+      this.shells.push(sh);
+      paintShell(this.art, ctx, sh.floors, sh.walls);
+      for (const w of sh.windows) this.shellWindows.push(toWallVis(w, `shell:${sh.slot}`));
+    };
+    if (campus) {
+      for (const band of campus.bands) {
+        for (let col = band.first; col <= band.last; col++) {
+          if (isCoreCell(band.row, col)) continue;
+          const end = col === band.first && col < 6 ? 'west' : col === band.last && col >= 10 ? 'east' : null;
+          for (const side of [0, 1] as const) addShell(slotShell(campusSlotAt(band.row, col, side), end));
         }
+      }
+    } else {
+      for (let col = CORE_COLS; col < cols; col++) {
+        for (const side of ['north', 'south'] as const) addShell(slotShell(slotAt(col, side), col === cols - 1 ? 'east' : null));
       }
     }
     this.desaturate(ctx);
@@ -250,7 +259,7 @@ export class Renderer {
       this.grass = null;
       this.clearColor = '#6f9a5a';
     }
-    this.finishBase(ctx, cols);
+    this.finishBase(ctx);
     this.base = c;
   }
 
@@ -269,7 +278,7 @@ export class Renderer {
   }
 
   /** Acabamento da camada externa: bordas levemente mais escuras (vinheta) e o capacho da entrada. */
-  private finishBase(ctx: CanvasRenderingContext2D, cols: number): void {
+  private finishBase(ctx: CanvasRenderingContext2D): void {
     const b = this.exterior.bounds;
     const x0 = b.x * TILE;
     const y0 = b.y * TILE;
@@ -278,7 +287,7 @@ export class Renderer {
     ctx.save();
     // vinheta: escurece com a distância ao prédio e chega ao tom da grama "de fora" exatamente na
     // borda da área desenhada (máscara de 1 px por tile, ampliada com suavização)
-    const bwT = cols * COL_W;
+    const rect = this.sim.building.rect;
     const smooth = (a: number, z: number, v: number) => {
       const t = Math.max(0, Math.min(1, (v - a) / Math.max(1e-6, z - a)));
       return t * t * (3 - 2 * t);
@@ -293,8 +302,12 @@ export class Renderer {
         for (let tx = 0; tx < b.w; tx++) {
           const wx = b.x + tx + 0.5;
           const wy = b.y + ty + 0.5;
-          const fx = wx < 0 ? smooth(6, -b.x, -wx) : wx > bwT ? smooth(6, b.x + b.w - bwT, wx - bwT) : 0;
-          const fy = wy < 0 ? smooth(5, -b.y, -wy) : wy > this.sim.building.rect.h ? smooth(12, b.y + b.h - this.sim.building.rect.h, wy - this.sim.building.rect.h) : 0;
+          const fromW = rect.x - wx;
+          const fromE = wx - rect.x - rect.w;
+          const fromN = rect.y - wy;
+          const fromS = wy - rect.y - rect.h;
+          const fx = fromW > 0 ? smooth(6, rect.x - b.x, fromW) : fromE > 0 ? smooth(6, b.x + b.w - rect.x - rect.w, fromE) : 0;
+          const fy = fromN > 0 ? smooth(5, rect.y - b.y, fromN) : fromS > 0 ? smooth(12, b.y + b.h - rect.y - rect.h, fromS) : 0;
           const i = (ty * b.w + tx) * 4;
           img.data[i] = 18;
           img.data[i + 1] = 40;
@@ -310,6 +323,10 @@ export class Renderer {
       // sem vinheta
     }
     // capacho diante da fachada de vidro da entrada (oeste do corredor)
+    if (this.sim.building.campus) {
+      ctx.restore();
+      return;
+    }
     const my = (CORRIDOR_Y + 1.25) * TILE;
     ctx.fillStyle = '#3f4652';
     ctx.fillRect(-1.75 * TILE, my, 1.5 * TILE, 2.5 * TILE);

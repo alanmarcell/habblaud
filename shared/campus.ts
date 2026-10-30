@@ -293,32 +293,116 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
   return { ...snap, rooms: [...fixed, ...live], agents: seatCharacters(plan, snap.agents).filter((a) => ids.has(a.roomId)) };
 }
 
-/** Vagas reservadas por estrutura e jardim entre elas: abrir uma sala não empurra as estruturas vizinhas. */
+/** Vagas reservadas por estrutura: abrir uma sala não empurra a estrutura vizinha do mesmo setor. */
 const WING_SLOTS = 6;
-const GARDEN_SLOTS = 2;
-/** Fileira de baixo (ver BAND2_SLOT em client/src/world/constants.ts). */
-const BAND2_SLOT = 1000;
-/** As vagas 0 e 1 de cada fileira ficam livres: é por ali que se chega ao jardim central. */
-const FIRST_SLOT = 2;
+/** Grade do campus: colunas 0-5 a oeste, 6-9 no centro e 10-15 a leste; a praça ocupa o centro das fileiras 4 e 5. */
+export const CAMPUS_SLOT = 10000;
+export const CAMPUS_COLS = 16;
+export const CAMPUS_ROWS = 10;
+export const CAMPUS_CORE_ROW = 3;
+export const CAMPUS_TOOLS_ROW = 6;
+/** Colunas do núcleo comum (recepção/banheiros e copa/lounge), na fileira acima da praça. */
+export const CAMPUS_CORE_COLS = [7, 8] as const;
+
+export function campusSlotAt(row: number, col: number, side: 0 | 1): number {
+  return CAMPUS_SLOT + row * 100 + col * 2 + side;
+}
+
+export type CampusSector = 'n' | 's' | 'l' | 'o' | 'ne' | 'no' | 'se' | 'so';
+
+/** Até aqui do centro da praça (em células da planta) a estrutura conta como reta, não como diagonal. */
+const STRAIGHT_X = 10;
+const STRAIGHT_Y = 7;
+
+/** O setor vem da posição na planta: arrastar a estrutura muda onde ela fica no escritório. */
+export function campusSector(s: Pick<CampusStructure, 'x' | 'y' | 'w' | 'h'>): CampusSector {
+  const cx = s.x + s.w / 2;
+  const cy = s.y + s.h / 2;
+  const v = Math.abs(cy) <= STRAIGHT_Y ? '' : cy < 0 ? 'n' : 's';
+  const h = Math.abs(cx) <= STRAIGHT_X ? '' : cx < 0 ? 'o' : v ? 'e' : 'l';
+  return (v + h || 's') as CampusSector;
+}
+
+interface CampusCell {
+  row: number;
+  slot: number;
+}
+
+const range = (from: number, to: number): number[] => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => from + i * Math.sign(to - from));
+
+/** Vagas de um setor, de dentro para fora: a primeira é a mais perto da praça. */
+export function campusCells(sector: CampusSector): number[] {
+  return sectorCells(sector).map((c) => c.slot);
+}
+
+function sectorCells(sector: CampusSector): CampusCell[] {
+  const north = sector[0] === 'n';
+  const south = sector[0] === 's';
+  const rows = north ? range(CAMPUS_CORE_ROW, 0) : south ? range(CAMPUS_TOOLS_ROW, CAMPUS_ROWS - 1) : [4, 5];
+  const west = sector.endsWith('o');
+  const east = sector.endsWith('e') || sector === 'l';
+  const cols = west ? range(5, 0) : east ? range(10, CAMPUS_COLS - 1) : range(6, 9);
+  const center = !west && !east;
+  const out: (CampusCell & { key: number[] })[] = [];
+  rows.forEach((row, j) =>
+    cols.forEach((col, i) => {
+      if (row === CAMPUS_CORE_ROW && (CAMPUS_CORE_COLS as readonly number[]).includes(col)) return;
+      // o lado do corredor virado para a praça vem primeiro
+      for (const side of north ? ([1, 0] as const) : ([0, 1] as const)) {
+        const near = side === (north ? 1 : 0) ? 0 : 1;
+        // a tela é mais larga que alta: os lados crescem duas colunas para cada fileira
+        const reach = Math.max(Math.floor(i / 2), j);
+        const key = center ? [j, near, i] : [reach, i + j, near];
+        out.push({ row, slot: campusSlotAt(row, col, side), key });
+      }
+    }),
+  );
+  out.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2]);
+  return out;
+}
+
+const SECTORS: readonly CampusSector[] = ['ne', 'no', 'se', 'so', 'l', 'o', 'n', 's'];
 
 /**
- * Campus único: prédios em duas fileiras, em volta do jardim central. O núcleo comum abre a de cima e as estruturas se
- * alternam entre as fileiras, em vagas fixas. Projetos sem estrutura ficam na fileira mais curta. Só muda o que o
- * navegador desenha.
+ * Campus único: praça central com o núcleo comum acima dela e oito setores em volta, cada um crescendo para fora. A
+ * estrutura mais perto do centro fica mais perto da praça. Projetos sem estrutura vão à diagonal mais vazia. Só muda
+ * o que o navegador desenha.
  */
 export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapshot {
   const rooms: RoomInfo[] = [];
-  const next = [FIRST_SLOT, FIRST_SLOT];
-  const wing = (group: RoomInfo[], band: 0 | 1) => {
-    if (!group.length) return;
-    const base = band * BAND2_SLOT;
-    group.forEach((r, i) => rooms.push({ ...r, slot: base + next[band] + i, campusSlot: base + next[band] + i }));
-    next[band] += Math.max(WING_SLOTS, group.length + (group.length % 2)) + GARDEN_SLOTS;
+  const cells = new Map(SECTORS.map((s) => [s, sectorCells(s)]));
+  const next = new Map<CampusSector, number>();
+  const taken = new Set<number>();
+  /** Vaga livre no setor; setor cheio passa para o próximo, para nenhuma sala ficar de fora. */
+  const claim = (sector: CampusSector, from: number): number | undefined => {
+    const slot = cells.get(sector)!.slice(from).find((c) => !taken.has(c.slot))?.slot;
+    if (slot !== undefined) return slot;
+    for (const s of SECTORS) {
+      const other = cells.get(s)!.find((c) => !taken.has(c.slot));
+      if (other) return other.slot;
+    }
+    return undefined;
   };
-  plan.estruturas.forEach((s, i) => {
-    const v = structureView(plan, snap, s.id).rooms;
-    wing(v.map((r) => ({ ...r, name: `${s.nome} · ${r.name}` })), i % 2 === 0 ? 0 : 1);
-  });
-  wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)), next[0] <= next[1] ? 0 : 1);
+  const wing = (group: RoomInfo[], sector: CampusSector) => {
+    if (!group.length) return;
+    const from = next.get(sector) ?? 0;
+    group.forEach((r) => {
+      const slot = claim(sector, from);
+      if (slot === undefined) return;
+      taken.add(slot);
+      rooms.push({ ...r, slot, campusSlot: slot });
+    });
+    const list = cells.get(sector)!;
+    let end = from + Math.max(WING_SLOTS, group.length + (group.length % 2));
+    // setor reto: a próxima estrutura começa em outra fileira
+    if (sector === 'n' || sector === 's') while (end < list.length && list[end].row === list[end - 1]?.row) end++;
+    next.set(sector, end);
+  };
+  const dist = (s: CampusStructure) => Math.hypot(s.x + s.w / 2, s.y + s.h / 2);
+  [...plan.estruturas]
+    .sort((a, b) => dist(a) - dist(b))
+    .forEach((s) => wing(structureView(plan, snap, s.id).rooms.map((r) => ({ ...r, campusGroup: s.nome })), campusSector(s)));
+  const emptiest = (['ne', 'no', 'se', 'so'] as const).reduce((a, b) => ((next.get(b) ?? 0) < (next.get(a) ?? 0) ? b : a));
+  wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)), emptiest);
   return { ...snap, rooms, agents: seatCharacters(plan, snap.agents) };
 }

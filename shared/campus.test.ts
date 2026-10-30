@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campusView, applyCharacters, structureView, addStructure, assignProject, canPlace, defaultCampus, GARDEN, moveStructure, parseCampus, promoteRoom, addRoom, structureForPath } from './campus';
+import { campusCells, campusSector, campusSlotAt, campusView, applyCharacters, structureView, addStructure, assignProject, canPlace, defaultCampus, GARDEN, moveStructure, parseCampus, promoteRoom, addRoom, structureForPath } from './campus';
 
 describe('planta do campus', () => {
   it('aceita a planta padrão e guarda campos desconhecidos', () => {
@@ -58,13 +58,29 @@ describe('planta do campus', () => {
     expect(v.agents[0].seed).toBe(42);
   });
 
-  it('campus único: estruturas nas duas fileiras em volta do jardim, em vagas fixas', () => {
-    let p = addStructure(defaultCampus(), 'Acme', 'predio', 30, 0);
+  it('campus único: o setor vem da posição, cada estrutura cresce para fora, em vagas fixas', () => {
+    expect(campusSector({ x: -8, y: -30, w: 16, h: 12 })).toBe('n');
+    expect(campusSector({ x: -8, y: 20, w: 16, h: 12 })).toBe('s');
+    expect(campusSector({ x: 20, y: -6, w: 16, h: 12 })).toBe('l');
+    expect(campusSector({ x: -40, y: -6, w: 16, h: 12 })).toBe('o');
+    expect(campusSector({ x: 20, y: -30, w: 16, h: 12 })).toBe('ne');
+    expect(campusSector({ x: -40, y: 20, w: 16, h: 12 })).toBe('so');
+    let p = addStructure(defaultCampus(), 'Acme', 'predio', 30, -30);
     p = assignProject(p, 'acme', '*/acme*');
     const room = (id: string, path: string) => ({ id, path, name: id }) as never;
     const slots = (rooms: never[]) => Object.fromEntries(campusView(p, { rooms, agents: [] } as never).rooms.map((r) => [r.id, r.campusSlot]));
-    expect(slots([room('o', '/x/o'), room('b', '/x/acme')])).toEqual({ o: 2, b: 1002 });
-    expect(slots([room('o', '/x/o'), room('o2', '/x/o2'), room('b', '/x/acme')]).b).toBe(1002);
+    expect(slots([room('b', '/x/acme')]).b).toBe(campusCells('ne')[0]);
+    expect(slots([room('o', '/x/o'), room('o2', '/x/o2'), room('b', '/x/acme')]).b).toBe(campusCells('ne')[0]);
+  });
+
+  it('as vagas saem da praça para fora e nunca caem no núcleo comum', () => {
+    expect(campusCells('s')[0]).toBe(campusSlotAt(6, 6, 0));
+    expect(campusCells('l')[0]).toBe(campusSlotAt(4, 10, 0));
+    expect(campusCells('o')[0]).toBe(campusSlotAt(4, 5, 0));
+    expect(campusCells('n')[0]).toBe(campusSlotAt(3, 6, 1));
+    expect(campusCells('n')).not.toContain(campusSlotAt(3, 7, 0));
+    expect(campusCells('ne')[0]).toBe(campusSlotAt(3, 10, 1));
+    expect(new Set(['n', 's', 'l', 'o', 'ne', 'no', 'se', 'so'].flatMap((k) => campusCells(k as never))).size).toBe(16 * 10 * 2 - 4 * 2 * 2 - 4);
   });
 
   it('personagem com sala trabalha na sala fixa da estrutura dele, com os subagentes', () => {

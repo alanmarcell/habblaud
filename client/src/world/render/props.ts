@@ -321,8 +321,35 @@ function totemSprite(): PropSprite {
   return { canvas: c, ax: 7, ay: 32 };
 }
 
+/** Fonte da praça: tanque de pedra com água e jato no meio. */
+function fountainSprite(): PropSprite {
+  const [c, ctx] = makeCanvas(256, 208);
+  ctx.scale(2, 2);
+  const oval = (cx: number, cy: number, rx: number, ry: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  oval(64, 76, 62, 26, 'rgba(0,0,0,0.2)');
+  oval(64, 70, 60, 26, '#8d96a3');
+  oval(64, 66, 60, 26, '#b9c0c8');
+  oval(64, 66, 52, 21, '#3f86c4');
+  oval(58, 62, 34, 11, '#62a8dd');
+  oval(64, 58, 14, 7, '#8d96a3');
+  oval(64, 54, 14, 7, '#c4cad1');
+  ctx.fillStyle = '#c4cad1';
+  ctx.fillRect(61, 26, 6, 28);
+  oval(64, 28, 12, 5, '#b9c0c8');
+  oval(64, 26, 9, 3, '#62a8dd');
+  ctx.fillStyle = '#d7efff';
+  ctx.fillRect(63, 6, 2, 20);
+  for (const [x, y] of [[56, 14], [72, 14], [50, 24], [78, 24], [46, 38], [82, 38], [44, 50], [84, 50]]) ctx.fillRect(x, y, 2, 4);
+  return { canvas: c, ax: 128, ay: 184 };
+}
+
 export function propSprite(prop: ExteriorProp): PropSprite {
-  const key = prop.kind === 'lamp' || prop.kind === 'bench' || prop.kind === 'totem' ? prop.kind : `${prop.kind}:${prop.seed % 7}`;
+  const key = prop.kind === 'lamp' || prop.kind === 'bench' || prop.kind === 'totem' || prop.kind === 'fountain' ? prop.kind : `${prop.kind}:${prop.seed % 7}`;
   let s = cache.get(key);
   if (s) return s;
   switch (prop.kind) {
@@ -355,6 +382,9 @@ export function propSprite(prop: ExteriorProp): PropSprite {
       break;
     case 'totem':
       s = totemSprite();
+      break;
+    case 'fountain':
+      s = fountainSprite();
       break;
     default:
       // 'paving' e outros tipos desenhados pelo próprio renderer

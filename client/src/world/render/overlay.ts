@@ -7,7 +7,7 @@
 import { TILE } from '../../art/api';
 import type { WorldOptions } from '../api';
 import type { Camera } from '../camera';
-import { COL_W, CORRIDOR_Y, SOUTH_Y } from '../constants';
+import { BUILDING_H, COL_W, CORRIDOR_Y, ROOM_H, SOUTH_Y } from '../constants';
 import type { Character } from '../sim/character';
 import { shellAgeKey, shellBubbleAlpha, shellBubbleText, STORM_LIFT, unitHash } from '../sim/shell';
 import type { Sim } from '../sim/sim';
@@ -397,7 +397,7 @@ export class Overlay {
       if (it.type !== 'bubble' || (it.tone !== 'info' && it.tone !== 'shell' && it.tone !== 'say') || it.prio >= 75) continue;
       // por área FÍSICA (onde o personagem está agora), que é o que polui a tela
       const ch = it.ch;
-      rin.push({ room: `${Math.floor(ch.tx / COL_W)}:${ch.ty < CORRIDOR_Y ? 'n' : ch.ty < SOUTH_Y ? 'c' : 's'}`, prio: it.prio, changedAt: it.changedAt });
+      rin.push({ room: `${Math.floor(ch.tx / COL_W)}:${ch.ty < BUILDING_H ? (ch.ty < CORRIDOR_Y ? 'n' : ch.ty < SOUTH_Y ? 'c' : 's') : Math.floor(ch.ty / ROOM_H)}`, prio: it.prio, changedAt: it.changedAt });
       idx.push(it);
     }
     if (!idx.length) return;
@@ -443,6 +443,20 @@ export class Overlay {
         this.drawCorePill(CORE_NAMES[vis.id], cx, cy, colW - 8);
       }
     }
+    this.drawGroupSigns();
+  }
+
+  /** Placa de cada estrutura do campus, acima da sala mais alta dela. */
+  private drawGroupSigns(): void {
+    const groups = new Map<string, { left: number; right: number; top: number }>();
+    for (const room of this.sim.rooms.values()) {
+      const name = room.info.campusGroup;
+      if (!name || !room.present || room.ghost) continue;
+      const r = room.layout.rect;
+      const g = groups.get(name) ?? { left: r.x, right: r.x + r.w, top: r.y };
+      groups.set(name, { left: Math.min(g.left, r.x), right: Math.max(g.right, r.x + r.w), top: Math.min(g.top, r.y) });
+    }
+    for (const [name, g] of groups) this.drawCorePill(name.toUpperCase(), this.sx(((g.left + g.right) / 2) * TILE), this.sy(g.top * TILE) - 16, 240);
   }
 
   /** Altura dos ícones sobre a cabeça, contando o balão "!" de quem viu o CI falhar (render/github-fx.ts). */

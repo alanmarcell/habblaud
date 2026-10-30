@@ -545,6 +545,7 @@ export class Sim {
       cols,
       present.map((r) => r.layout),
       this.layoutVersion + 1,
+      present.map((r) => r.slot),
     );
     this.building = building;
     this.layoutVersion++;
