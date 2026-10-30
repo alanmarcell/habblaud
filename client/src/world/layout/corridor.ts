@@ -1,7 +1,6 @@
 // Corredor que atravessa o prédio de oeste a leste, com bebedouros, bancos e plantas.
-import { BAND2_Y, BUILDING_H, CAMPUS_GARDEN_H, COL_W, CORE_COLS, CORRIDOR_H, CORRIDOR_Y, DOOR_W, DOOR_X, ROOM_H } from '../constants';
+import { COL_W, CORE_COLS, CORRIDOR_H, CORRIDOR_Y } from '../constants';
 import { AreaBuilder } from './builder';
-import { cellRect } from './geometry';
 import type { AreaLayout } from './types';
 
 export const CORRIDOR_ID = 'core:corredor';
@@ -55,50 +54,4 @@ export function layoutCorridor(cols: number): AreaLayout {
     b.spot('talk', x + 6, 2, 'left', { group: `talk:corredor:${c}`, dx: 1 });
   }
   return b.build();
-}
-
-/** Campus: corredor da fileira de baixo, sem núcleo. */
-export function layoutCorridor2(cols: number): AreaLayout {
-  const w = (cols - CORE_COLS) * COL_W;
-  const b = new AreaBuilder(`${CORRIDOR_ID}2`, 'corridor', { x: CORE_COLS * COL_W, y: BAND2_Y + CORRIDOR_Y, w, h: CORRIDOR_H });
-  b.floor('concrete', 0, 0, w, CORRIDOR_H, 601);
-  for (let ly = 0; ly < CORRIDOR_H; ly++) {
-    const v = ly === 0 || ly === CORRIDOR_H - 1 ? 'end' : 'v';
-    b.furn('glass_partition', 0, ly, v, { order: 0.1 });
-    b.furn('glass_partition', w - 1, ly, v, { order: 0.1 });
-  }
-  b.walk(1, 0, w - 2, CORRIDOR_H);
-  for (let c = 0; c < cols - CORE_COLS; c++) {
-    const x = c * COL_W;
-    b.rug(x + 2, 1.95, COL_W - 4, 1.1, RUNNERS[c % RUNNERS.length], 602 + c);
-    b.spot('talk', x + 5, 2, 'right', { group: `talk:corredor2:${c}`, dx: -1 });
-    b.spot('talk', x + 6, 2, 'left', { group: `talk:corredor2:${c}`, dx: 1 });
-  }
-  return b.build();
-}
-
-/** Campus: as duas passagens entre os corredores e o jardim central, com bancos e pontos de conversa. */
-export function layoutGarden(cols: number): AreaLayout[] {
-  const w = cols * COL_W;
-  const passage = (id: string, side: 'south' | 'north', band: 0 | 1) => {
-    const b = new AreaBuilder(id, 'corridor', cellRect(CORE_COLS, side, band));
-    b.floor('concrete', DOOR_X, 0, DOOR_W, ROOM_H, 701);
-    b.walk(DOOR_X, 0, DOOR_W, ROOM_H);
-    return b.build();
-  };
-  const g = new AreaBuilder('core:jardim', 'corridor', { x: 0, y: BUILDING_H, w, h: CAMPUS_GARDEN_H });
-  const midY = Math.floor(CAMPUS_GARDEN_H / 2) - 1;
-  const px = CORE_COLS * COL_W + DOOR_X;
-  g.floor('sidewalk', 2, midY, w - 4, 3, 702);
-  g.floor('sidewalk', px, 0, DOOR_W, CAMPUS_GARDEN_H, 703);
-  g.walk(2, midY, w - 4, 3);
-  g.walk(px, 0, DOOR_W, CAMPUS_GARDEN_H);
-  for (let x = 6; x < w - 6; x += 12) {
-    const bench = g.furn('bench', x, midY - 1, undefined, { order: 0.5 });
-    for (let i = 0; i < 2; i++) g.seat('bench', 'bench', x + i, midY - 1, 'down', undefined, { noFurniture: true, furnitureId: bench });
-    g.walk(x, midY - 1, 2, 1);
-    g.spot('talk', x + 4, midY + 1, 'right', { group: `talk:jardim:${x}`, dx: -1 });
-    g.spot('talk', x + 5, midY + 1, 'left', { group: `talk:jardim:${x}`, dx: 1 });
-  }
-  return [passage('core:passagem1', 'south', 0), g.build(), passage('core:passagem2', 'north', 1)];
 }

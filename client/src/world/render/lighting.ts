@@ -320,7 +320,7 @@ export class Lighting {
   /** Tudo o que muda o mapa, em passos discretos (evita refazê-lo a cada frame). */
   private lightKey(scene: LightScene, now: number): string {
     const a = this.ambient;
-    let k = `${Math.round(a.night * 200)}|${a.outside.join(',')}|${a.inside.join(',')}|${a.dim.join(',')}|${this.sim.building.cols}`;
+    let k = `${Math.round(a.night * 200)}|${a.outside.join(',')}|${a.inside.join(',')}|${a.dim.join(',')}|${this.sim.building.campus?.key ?? this.sim.building.cols}`;
     for (const vis of scene.areas.values()) {
       const { lit, cover } = this.areaLight(vis, now);
       k += `|${vis.id}:${Math.round(lit * 24)}:${Math.round(cover * 20)}`;
@@ -426,22 +426,25 @@ export class Lighting {
     warm: HTMLCanvasElement,
   ): void {
     const bw = this.sim.building.cols * COL_W * TILE;
-    const bh = this.sim.building.rect.h * TILE;
+    const rect = this.sim.building.rect;
+    const bh = (rect.y + rect.h) * TILE;
     for (const [vis, l] of lit) {
       if (l < 0.3) continue;
       const r = vis.layout.rect;
-      if (r.y === 0) {
+      if (r.y === rect.y) {
         // janelas da parede norte -> gramado ao norte do prédio
-        for (const w of vis.wallItems) if (w.kind === 'window') halo(warm, w.cx, -12, 58, 30, 0.55 * k * l);
-      } else if (vis.layout.kind !== 'corridor' && r.y + r.h >= this.sim.building.rect.h) {
+        for (const w of vis.wallItems) if (w.kind === 'window') halo(warm, w.cx, rect.y * TILE - 12, 58, 30, 0.55 * k * l);
+      } else if (vis.layout.kind !== 'corridor' && r.y + r.h >= rect.y + rect.h) {
         // salas ao sul: brilho suave sobre a cerca viva e a calçada
         for (const fx of [0.25, 0.75]) halo(warm, (r.x + r.w * fx) * TILE, bh + 16, 96, 30, 0.35 * k * l);
       }
     }
     // fachadas de vidro do corredor (entrada a oeste e ponta leste)
-    const cy = (CORRIDOR_Y + CORRIDOR_H / 2) * TILE;
-    halo(warm, -20, cy, 56, 92, 0.6 * k);
-    halo(warm, bw + 20, cy, 56, 92, 0.45 * k);
+    if (!this.sim.building.campus) {
+      const cy = (CORRIDOR_Y + CORRIDOR_H / 2) * TILE;
+      halo(warm, -20, cy, 56, 92, 0.6 * k);
+      halo(warm, bw + 20, cy, 56, 92, 0.45 * k);
+    }
     // janelas do corredor que dão para os pátios dos slots vazios
     for (const w of scene.shellWindows) {
       const slot = Number(w.areaId.slice(6));

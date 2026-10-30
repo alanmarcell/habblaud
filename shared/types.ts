@@ -209,6 +209,8 @@ export interface RoomInfo {
   campusTheme?: { parede: string; piso: string; fiosSoltos?: boolean; estilo?: 'executivo' | 'tecnico' };
   /** Vaga fixa na planta do campus (só no navegador): a sala não se muda para preencher buracos. */
   campusSlot?: number;
+  /** Estrutura da planta a que a sala pertence (só no navegador): vira a placa do prédio. */
+  campusGroup?: string;
   /** Efeito visual temporário na sala (eventos do GitHub detectados nos transcripts; ver shared/github.ts). */
   effect?: RoomEffect;
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { campusCells } from '../../../../shared/campus';
 import { FURNITURE, TILE, type FurnitureKind, type RoomTheme } from '../../art/api';
 import { BUILDING_H, COL_W, CORRIDOR_Y, SOUTH_Y } from '../constants';
 import { assembleBuilding, coreAreas } from './building';
@@ -151,7 +152,7 @@ describe('layout do prédio', () => {
     const ext = layoutExterior(cols);
     expect(ext.bounds.x).toBeLessThan(0);
     expect(ext.bounds.x + ext.bounds.w).toBeGreaterThan(cols * COL_W);
-    const shell = slotShell(5, true);
+    const shell = slotShell(5, 'east');
     expect(shell.walls.length).toBeGreaterThan(0);
     expect(shell.props.every((p) => p.slot === 5)).toBe(true);
   });
@@ -236,3 +237,38 @@ describe('itens de parede', () => {
     for (const room of roomsFor([1, 3, 7])) expect(room.wallItems.some((w) => w.kind === 'door_frame'), room.id).toBe(true);
   });
 });
+
+describe('campus', () => {
+  const slots = (['n', 's', 'l', 'o', 'ne', 'no', 'se', 'so'] as const).flatMap((k) => [campusCells(k)[0], campusCells(k)[5], campusCells(k)[campusCells(k).length - 1]]);
+  const theme = { wall: { base: '#ffffff', trim: '#888888', pattern: 'plain' }, carpet: '#cccccc', carpet2: '#cccccc' } as never;
+  const rooms = slots.map((slot, i) => layoutProjectRoom({ id: `r${i}`, slot, seed: i + 1 }, theme));
+  const b = assembleBuilding(columnsFor(slots), rooms, 1, slots);
+
+  it('todo ponto de interesse se alcança a pé a partir do elevador, em todos os setores', () => {
+    const from = b.spots.find((s) => s.kind === 'elevator')!;
+    const seen = new Set([`${from.tx},${from.ty}`]);
+    const queue = [[from.tx, from.ty]];
+    while (queue.length) {
+      const [x, y] = queue.pop()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = `${x + dx},${y + dy}`;
+        if (!seen.has(k) && b.grid.walkable(x + dx, y + dy)) {
+          seen.add(k);
+          queue.push([x + dx, y + dy]);
+        }
+      }
+    }
+    const lost = b.spots.filter((s) => s.kind === 'desk' && !seen.has(`${s.tx},${s.ty}`));
+    expect(lost.map((s) => s.id)).toEqual([]);
+    expect(b.spots.filter((s) => s.kind === 'desk').length).toBeGreaterThan(0);
+  });
+
+  it('as salas não se sobrepõem nem invadem a praça ou o núcleo', () => {
+    const hit = (a: { x: number; y: number; w: number; h: number }, c: { x: number; y: number; w: number; h: number }) => a.x < c.x + c.w && c.x < a.x + a.w && a.y < c.y + c.h && c.y < a.y + a.h;
+    for (const r of rooms) {
+      for (const o of rooms) if (o !== r) expect(hit(r.rect, o.rect)).toBe(false);
+      for (const a of [...b.core, b.corridor]) expect(hit(r.rect, a.rect)).toBe(false);
+    }
+  });
+});
+

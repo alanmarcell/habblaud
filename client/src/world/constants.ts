@@ -16,12 +16,10 @@ export const NORTH_Y = 0;
 export const CORRIDOR_Y = ROOM_H;
 export const SOUTH_Y = ROOM_H + CORRIDOR_H;
 export const BUILDING_H = ROOM_H * 2 + CORRIDOR_H;
-/** Campus: altura do jardim central entre as duas fileiras de prédios. */
-export const CAMPUS_GARDEN_H = 20;
-/** Campus: onde começa a fileira de baixo. */
-export const BAND2_Y = BUILDING_H + CAMPUS_GARDEN_H;
-/** Vagas a partir daqui ficam na fileira de baixo, abaixo do jardim. */
-export const BAND2_SLOT = 1000;
+/** Campus: distância entre fileiras (prédio + faixa de grama). */
+export const CAMPUS_ROW_H = BUILDING_H + 4;
+/** Campus: largura de cada passeio vertical, à esquerda e à direita da praça. */
+export const CAMPUS_TRUNK_W = 6;
 
 /** Primeira coluna (local) da porta de 2 tiles das salas. */
 export const DOOR_X = 7;

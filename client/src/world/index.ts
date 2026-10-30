@@ -8,7 +8,6 @@ import { DEFAULT_WORLD_OPTIONS, seasonalThemeFor, type Selection, type SocialEve
 import { loadWorldAssets, type WorldAssets } from './assets';
 import { Camera, overviewFrame } from './camera';
 import { createDebug, type WorldDebug } from './debug';
-import { COL_W } from './constants';
 import { RECEPTION_ID } from './layout/core';
 import { inRect } from './layout/geometry';
 import { attachInput, type Hit } from './input';
@@ -80,7 +79,7 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
   let suspendedAt = 0;
   let userMoved = false;
   let framed = false;
-  let lastCols = -1;
+  let lastFootprint = '';
   const abort = new AbortController();
 
   // ------------------------------------------------------------------ tamanho/DPR
@@ -99,7 +98,10 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
     updateBounds();
   };
 
-  const buildingRect = () => ({ x: 0, y: 0, w: sim.building.cols * COL_W * TILE, h: sim.building.rect.h * TILE });
+  const buildingRect = () => {
+    const r = sim.building.rect;
+    return { x: r.x * TILE, y: r.y * TILE, w: r.w * TILE, h: r.h * TILE };
+  };
 
   const updateBounds = () => {
     const b = buildingRect();
@@ -295,8 +297,9 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
         events.length = 0;
       }
       renderer.sync(seasonalThemeFor(options.theme, new Date()));
-      if (sim.building.cols + sim.building.rect.h * 1000 !== lastCols) {
-        lastCols = sim.building.cols + sim.building.rect.h * 1000;
+      const footprint = sim.building.campus?.key ?? String(sim.building.cols);
+      if (footprint !== lastFootprint) {
+        lastFootprint = footprint;
         updateBounds();
         if (!framed && sim.initialized) {
           overview(false);
@@ -384,7 +387,7 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
     overlay = new Overlay(renderer.ctx, sim, renderer, camera);
     debug = createDebug(sim, renderer, camera, markMoved);
     cues = new SoundCues(sim, camera);
-    lastCols = -1;
+    lastFootprint = '';
     setHover(null);
   };
 
