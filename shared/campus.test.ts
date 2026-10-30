@@ -66,4 +66,16 @@ describe('planta do campus', () => {
     expect(slots([room('o', '/x/o'), room('b', '/x/acme')])).toEqual({ o: 0, b: 8 });
     expect(slots([room('o', '/x/o'), room('o2', '/x/o2'), room('b', '/x/acme')]).b).toBe(8);
   });
+
+  it('personagem com sala trabalha na sala fixa da estrutura dele, com os subagentes', () => {
+    let p = addRoom(addStructure(defaultCampus(), 'Acme', 'predio', 30, 0), 'acme', 'Chefes');
+    p = { ...p, personagens: [{ sessao: 'lead-acme', nome: 'Boss', seed: 1, sala: 'acme/chefes' }] };
+    expect(parseCampus(p).ok).toBe(true);
+    expect(parseCampus({ ...p, personagens: [{ sessao: 'x', nome: 'X', seed: 1, sala: 'acme/nada' }] }).ok).toBe(false);
+    const snap = {
+      rooms: [{ id: 'amom', path: '/x/Amom' }],
+      agents: [{ id: '1', kind: 'main', title: 'lead-acme', roomId: 'amom' }, { id: '2', kind: 'sub', parentId: '1', roomId: 'amom' }],
+    } as never;
+    expect(structureView(p, snap, 'acme').agents.map((a) => a.roomId)).toEqual(['campus:acme:chefes', 'campus:acme:chefes']);
+  });
 });

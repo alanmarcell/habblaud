@@ -45,6 +45,8 @@ export interface CampusCharacter {
   seed: number;
   look?: 'f' | 'm';
   parts?: AppearanceParts;
+  /** Sala fixa onde este personagem trabalha, como "acme/chefes" (estrutura/sala). */
+  sala?: string;
 }
 
 export interface CampusPlan {
@@ -117,6 +119,11 @@ export function parseCampus(raw: unknown): CampusParse {
     for (const c of raw.personagens as unknown[]) {
       if (!isObject(c) || typeof c.sessao !== 'string' || !c.sessao || !isName(c.nome) || !Number.isInteger(c.seed)) {
         return bad(tr('todo personagem precisa de "sessao", "nome" e "seed"'));
+      }
+      if (c.sala !== undefined) {
+        const [sid, rid] = String(c.sala).split('/');
+        const home = (raw.estruturas as CampusStructure[]).find((e) => e.id === sid);
+        if (!home?.salas.some((r) => r.id === rid)) return bad(tr('personagem "{0}": sala desconhecida', [c.nome]));
       }
       if (c.parts !== undefined && !parseAppearanceParts(c.parts)) return bad(tr('personagem "{0}": peças inválidas', [c.nome]));
     }
@@ -257,6 +264,19 @@ export function applyCharacters(plan: CampusPlan, snap: OfficeSnapshot): OfficeS
   return { ...snap, agents };
 }
 
+/** Leva cada personagem fixo à sala dele. Os subagentes vão junto, para seguirem o principal. */
+function seatCharacters(plan: CampusPlan, agents: readonly AgentInfo[]): AgentInfo[] {
+  const moved = new Map<string, string>();
+  for (const a of agents) {
+    const c = a.kind === 'main' && a.title ? plan.personagens?.find((p) => p.sala && patternMatches(p.sessao, a.title!)) : undefined;
+    if (c?.sala) moved.set(a.id, `campus:${c.sala.replace('/', ':')}`);
+  }
+  return agents.map((a) => {
+    const to = moved.get(a.id) ?? (a.parentId ? moved.get(a.parentId) : undefined);
+    return to ? { ...a, roomId: to } : a;
+  });
+}
+
 /** O escritório visto de dentro de uma estrutura: as salas fixas dela, os projetos que caem nela e os seus agentes. */
 export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string): OfficeSnapshot {
   const s = plan.estruturas.find((e) => e.id === id);
@@ -269,8 +289,8 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
   const live = snap.rooms
     .filter((r) => structureForPath(plan, r.path)?.id === id)
     .map((r, i): RoomInfo => ({ ...r, slot: fixed.length + i, campusTheme: base }));
-  const ids = new Set(live.map((r) => r.id));
-  return { ...snap, rooms: [...fixed, ...live], agents: snap.agents.filter((a) => ids.has(a.roomId)) };
+  const ids = new Set([...fixed, ...live].map((r) => r.id));
+  return { ...snap, rooms: [...fixed, ...live], agents: seatCharacters(plan, snap.agents).filter((a) => ids.has(a.roomId)) };
 }
 
 /** Vagas reservadas por estrutura e jardim entre elas: abrir uma sala não empurra as estruturas vizinhas. */
@@ -295,5 +315,5 @@ export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapsh
     wing(v.map((r) => ({ ...r, name: `${s.nome} · ${r.name}` })));
   }
   wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)));
-  return { ...snap, rooms };
+  return { ...snap, rooms, agents: seatCharacters(plan, snap.agents) };
 }
