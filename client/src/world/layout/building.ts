@@ -1,10 +1,10 @@
 // Montagem do prédio: núcleo + corredor + salas de projeto -> grade de caminhabilidade e spots.
 import { FURNITURE } from '../../art/api';
-import { BUILDING_H, COL_W } from '../constants';
+import { BAND2_Y, BUILDING_H, COL_W } from '../constants';
 import { BLOCKED, FREE, SEAT, WalkGrid } from '../path/grid';
 import { furnitureBlocks, furnitureIsSeat } from './builder';
 import { layoutCafe, layoutLounge, layoutReception, layoutRestroom } from './core';
-import { layoutCorridor } from './corridor';
+import { layoutCorridor, layoutCorridor2, layoutGarden } from './corridor';
 import { buildingRect } from './geometry';
 import type { AreaLayout, SpotDef, TileRect } from './types';
 
@@ -40,18 +40,20 @@ export function paintArea(grid: WalkGrid, area: AreaLayout): void {
   }
 }
 
-export function buildWalkGrid(cols: number, areas: readonly AreaLayout[], version = 0): WalkGrid {
-  const grid = new WalkGrid(cols * COL_W, BUILDING_H, version);
+export function buildWalkGrid(cols: number, areas: readonly AreaLayout[], version = 0, h = BUILDING_H): WalkGrid {
+  const grid = new WalkGrid(cols * COL_W, h, version);
   for (const a of areas) paintArea(grid, a);
   return grid;
 }
 
 export function assembleBuilding(cols: number, rooms: readonly AreaLayout[], version = 0): BuildingLayout {
-  const core = coreAreas();
+  const band2 = rooms.some((r) => r.rect.y >= BAND2_Y);
+  const core = band2 ? [...coreAreas(), layoutCorridor2(cols), ...layoutGarden(cols)] : coreAreas();
   const corridor = layoutCorridor(cols);
   const all = [...core, corridor, ...rooms];
-  const grid = buildWalkGrid(cols, all, version);
+  const h = band2 ? BAND2_Y + BUILDING_H : BUILDING_H;
+  const grid = buildWalkGrid(cols, all, version, h);
   const spots: SpotDef[] = [];
   for (const a of all) spots.push(...a.spots);
-  return { cols, rect: buildingRect(cols), core, corridor, rooms: [...rooms], grid, spots };
+  return { cols, rect: { ...buildingRect(cols), h }, core, corridor, rooms: [...rooms], grid, spots };
 }
