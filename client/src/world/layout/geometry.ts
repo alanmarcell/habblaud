@@ -20,7 +20,7 @@ export function campusSlotCol(slot: number): number {
 
 /** Tile x de uma coluna do campus: os passeios separam o centro dos lados. */
 export function campusColX(col: number): number {
-  return col * COL_W + (col >= 6 ? CAMPUS_TRUNK_W : 0) + (col >= 10 ? CAMPUS_TRUNK_W : 0);
+  return col * COL_W + (col >= 6 ? CAMPUS_TRUNK_W : 0) + (col >= 9 ? CAMPUS_TRUNK_W : 0);
 }
 
 export function campusRowY(row: number): number {

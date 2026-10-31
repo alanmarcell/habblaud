@@ -17,15 +17,15 @@ export interface CampusBand {
 const RUNNERS = ['#8b9bb0', '#8597ab', '#909fb3'] as const;
 
 export const CAMPUS_CENTER_X = campusColX(6);
-const CENTER_W = 4 * COL_W;
+const CENTER_W = 3 * COL_W;
 const WEST_TRUNK_X = CAMPUS_CENTER_X - CAMPUS_TRUNK_W;
 const EAST_TRUNK_X = CAMPUS_CENTER_X + CENTER_W;
 const PLAZA_Y = campusRowY(CAMPUS_CORE_ROW) + BUILDING_H;
-const PLAZA_H = 2 * CAMPUS_ROW_H + 4;
+const PLAZA_H = CAMPUS_ROW_H + 4;
 export const PLAZA: TileRect = { x: CAMPUS_CENTER_X, y: PLAZA_Y, w: CENTER_W, h: PLAZA_H };
 /** Canteiros nos quatro cantos da praça (tiles locais). */
-const BED_W = 16;
-const BED_H = 16;
+const BED_W = 10;
+const BED_H = 8;
 export const PLAZA_BEDS = [
   [2, 2],
   [CENTER_W - BED_W - 2, 2],
@@ -37,9 +37,9 @@ const FOUNTAIN = { w: 16, h: 9 };
 export function campusBands(slots: Iterable<number>): CampusBand[] {
   const bands = new Map<string, CampusBand>();
   const add = (row: number, col: number) => {
-    const group = col < 6 ? 'o' : col < 10 ? 'c' : 'l';
+    const group = col < 6 ? 'o' : col < 9 ? 'c' : 'l';
     const key = `${row}:${group}`;
-    const cur = bands.get(key) ?? (group === 'o' ? { row, first: col, last: 5 } : group === 'c' ? { row, first: 6, last: 9 } : { row, first: 10, last: col });
+    const cur = bands.get(key) ?? (group === 'o' ? { row, first: col, last: 5 } : group === 'c' ? { row, first: 6, last: 8 } : { row, first: 9, last: col });
     cur.first = Math.min(cur.first, col);
     cur.last = Math.max(cur.last, col);
     bands.set(key, cur);
@@ -65,7 +65,7 @@ export function layoutBandCorridor(band: CampusBand): AreaLayout {
   const id = core ? CORRIDOR_ID : `${CORRIDOR_ID}:${band.row}:${band.first}`;
   const b = new AreaBuilder(id, 'corridor', { x: r.x, y: r.y + CORRIDOR_Y, w: r.w, h: CORRIDOR_H });
   b.floor('concrete', 0, 0, r.w, CORRIDOR_H, 800 + band.row);
-  const glass = band.first < 6 ? 0 : band.last >= 10 ? r.w - 1 : -1;
+  const glass = band.first < 6 ? 0 : band.last >= 9 ? r.w - 1 : -1;
   if (glass >= 0) for (let ly = 0; ly < CORRIDOR_H; ly++) b.furn('glass_partition', glass, ly, ly === 0 || ly === CORRIDOR_H - 1 ? 'end' : 'v', { order: 0.1 });
   b.walk(glass === 0 ? 1 : 0, 0, glass >= 0 ? r.w - 1 : r.w, CORRIDOR_H);
   for (let c = 0; c * COL_W < r.w; c++) {

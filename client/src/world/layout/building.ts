@@ -1,6 +1,6 @@
 // Montagem do prédio: núcleo + corredor + salas de projeto -> grade de caminhabilidade e spots.
 import { FURNITURE } from '../../art/api';
-import { CAMPUS_CORE_COLS, CAMPUS_CORE_ROW } from '../../../../shared/campus';
+import { CAMPUS_CORE_COLS, CAMPUS_CORE_ROW, CAMPUS_ROWS } from '../../../../shared/campus';
 import { BUILDING_H, COL_W } from '../constants';
 import { BLOCKED, FREE, SEAT, WalkGrid } from '../path/grid';
 import { furnitureBlocks, furnitureIsSeat } from './builder';
@@ -74,8 +74,8 @@ function assembleCampus(cols: number, rooms: readonly AreaLayout[], version: num
   const core = [...shifted, ...layoutTrunks(top, bottom), ...corridors.filter((c) => c !== corridor)];
   const all = [...core, corridor, ...rooms];
   const left = Math.min(...rects.map((r) => r.x)) - (bands.some((b) => b.first < 6) ? 0 : 6);
-  const right = Math.max(...rects.map((r) => r.x + r.w)) + (bands.some((b) => b.last >= 10) ? 0 : 6);
-  const grid = buildWalkGrid(cols, all, version, campusRowY(10));
+  const right = Math.max(...rects.map((r) => r.x + r.w)) + (bands.some((b) => b.last >= 9) ? 0 : 6);
+  const grid = buildWalkGrid(cols, all, version, campusRowY(CAMPUS_ROWS));
   const spots: SpotDef[] = [];
   for (const a of all) spots.push(...a.spots);
   const key = `campus:${bands.map((b) => `${b.row}.${b.first}.${b.last}`).join(',')}`;
