@@ -137,16 +137,14 @@ export function layoutCampusExterior(rect: TileRect, occupied: readonly TileRect
     const x0 = PLAZA.x + lx;
     const y0 = PLAZA.y + ly;
     for (const [dx, dy] of [
-      [3, 5],
-      [12, 8],
-      [5, 14],
+      [2, 4],
+      [8, 7],
     ]) {
       props.push({ kind: 'tree', x: px(x0 + dx), y: px(y0 + dy), seed: seed() });
     }
     for (const [dx, dy] of [
-      [9, 3],
-      [14, 13],
-      [2, 10],
+      [6, 3],
+      [3, 7],
     ]) {
       props.push({ kind: rng() < 0.6 ? 'flowers' : 'bush', x: px(x0 + dx), y: px(y0 + dy), seed: seed() });
     }

@@ -74,13 +74,13 @@ describe('planta do campus', () => {
   });
 
   it('as vagas saem da praça para fora e nunca caem no núcleo comum', () => {
-    expect(campusCells('s')[0]).toBe(campusSlotAt(6, 6, 0));
-    expect(campusCells('l')[0]).toBe(campusSlotAt(4, 10, 0));
+    expect(campusCells('s')[0]).toBe(campusSlotAt(5, 6, 0));
+    expect(campusCells('l')[0]).toBe(campusSlotAt(4, 9, 0));
     expect(campusCells('o')[0]).toBe(campusSlotAt(4, 5, 0));
-    expect(campusCells('n')[0]).toBe(campusSlotAt(3, 6, 1));
+    expect(campusCells('n')[0]).toBe(campusSlotAt(3, 8, 1));
     expect(campusCells('n')).not.toContain(campusSlotAt(3, 7, 0));
-    expect(campusCells('ne')[0]).toBe(campusSlotAt(3, 10, 1));
-    expect(new Set(['n', 's', 'l', 'o', 'ne', 'no', 'se', 'so'].flatMap((k) => campusCells(k as never))).size).toBe(16 * 10 * 2 - 4 * 2 * 2 - 4);
+    expect(campusCells('ne')[0]).toBe(campusSlotAt(3, 9, 1));
+    expect(new Set(['n', 's', 'l', 'o', 'ne', 'no', 'se', 'so'].flatMap((k) => campusCells(k as never))).size).toBe(15 * 9 * 2 - 3 * 2 - 4);
   });
 
   it('personagem com sala trabalha na sala fixa da estrutura dele, com os subagentes', () => {

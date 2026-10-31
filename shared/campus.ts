@@ -295,14 +295,14 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
 
 /** Vagas reservadas por estrutura: abrir uma sala não empurra a estrutura vizinha do mesmo setor. */
 const WING_SLOTS = 6;
-/** Grade do campus: colunas 0-5 a oeste, 6-9 no centro e 10-15 a leste; a praça ocupa o centro das fileiras 4 e 5. */
+/** Grade do campus: colunas 0-5 a oeste, 6-8 no centro e 9-14 a leste; a praça ocupa o centro da fileira 4. */
 export const CAMPUS_SLOT = 10000;
-export const CAMPUS_COLS = 16;
-export const CAMPUS_ROWS = 10;
+export const CAMPUS_COLS = 15;
+export const CAMPUS_ROWS = 9;
 export const CAMPUS_CORE_ROW = 3;
-export const CAMPUS_TOOLS_ROW = 6;
+export const CAMPUS_TOOLS_ROW = 5;
 /** Colunas do núcleo comum (recepção/banheiros e copa/lounge), na fileira acima da praça. */
-export const CAMPUS_CORE_COLS = [7, 8] as const;
+export const CAMPUS_CORE_COLS = [6, 7] as const;
 
 export function campusSlotAt(row: number, col: number, side: 0 | 1): number {
   return CAMPUS_SLOT + row * 100 + col * 2 + side;
@@ -338,10 +338,10 @@ export function campusCells(sector: CampusSector): number[] {
 function sectorCells(sector: CampusSector): CampusCell[] {
   const north = sector[0] === 'n';
   const south = sector[0] === 's';
-  const rows = north ? range(CAMPUS_CORE_ROW, 0) : south ? range(CAMPUS_TOOLS_ROW, CAMPUS_ROWS - 1) : [4, 5];
+  const rows = north ? range(CAMPUS_CORE_ROW, 0) : south ? range(CAMPUS_TOOLS_ROW, CAMPUS_ROWS - 1) : [4];
   const west = sector.endsWith('o');
   const east = sector.endsWith('e') || sector === 'l';
-  const cols = west ? range(5, 0) : east ? range(10, CAMPUS_COLS - 1) : range(6, 9);
+  const cols = west ? range(5, 0) : east ? range(9, CAMPUS_COLS - 1) : range(6, 8);
   const center = !west && !east;
   const out: (CampusCell & { key: number[] })[] = [];
   rows.forEach((row, j) =>
