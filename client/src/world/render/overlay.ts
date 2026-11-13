@@ -533,7 +533,12 @@ export class Overlay {
     let cw = countText ? this.measure(LABEL_FONT, countText) + 14 : 0;
     // nome cortado para caber na largura da coluna; com pouco espaço, o nome vale mais que a
     // contagem e as bolinhas; sem espaço nem para 3 letras, pílula compacta (só contagem)
-    let text = this.fit(ROOM_FONT, name, Math.min(180, maxW - (18 + dots.length * 10 + cw)));
+    // nome com mais de uma palavra que não cabe: tira palavras do fim em vez de cortar com reticências
+    const avail = Math.min(180, maxW - (18 + dots.length * 10 + cw));
+    const words = name.split(' ');
+    while (words.length > 1 && this.measure(ROOM_FONT, words.join(' ')) > avail) words.pop();
+    name = words.join(' ');
+    let text = this.fit(ROOM_FONT, name, avail);
     if (text.length < Math.min(7, name.length)) {
       const alone = this.fit(ROOM_FONT, name, maxW - 18);
       if (alone.length >= 4) {

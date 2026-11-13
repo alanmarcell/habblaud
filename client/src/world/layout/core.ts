@@ -26,6 +26,7 @@ export function layoutReception(): AreaLayout {
   const b = new AreaBuilder(RECEPTION_ID, 'reception', { x: 0, y: NORTH_Y, w: COL_W, h: ROOM_H });
   const wall = CORE_WALLS.reception;
   b.floor('marble', 0, 0, 16, 12, 101);
+  b.area.floorTint = '#2f5d8a'; // piso próprio, para a sala não se confundir com a praça
   b.rug(1.5, 2.2, 6.5, 2.6, '#3d5a80', 102);
   b.rug(8.6, 6.4, 5.2, 3.2, '#b65f3a', 103);
   b.face(0.5, 15, wall);
@@ -75,6 +76,7 @@ export function layoutRestroom(): AreaLayout {
   const b = new AreaBuilder(RESTROOM_ID, 'restroom', { x: 0, y: SOUTH_Y, w: COL_W, h: ROOM_H });
   const wall = CORE_WALLS.restroom;
   b.floor('tile_white', 0, 0, 16, 12, 201);
+  b.area.floorTint = '#4fa3c7'; // piso próprio, para a sala não se confundir com a praça
   // tapetinho só na frente das pias (nada de tapete grande no meio do banheiro)
   b.rug(2, 3.15, 3, 0.85, '#6fa3b8', 202);
   b.face(0.5, 15, wall, [{ lx: 7, w: 2 }]);
@@ -119,6 +121,7 @@ export function layoutCafe(): AreaLayout {
   const b = new AreaBuilder(CAFE_ID, 'cafe', { x: COL_W, y: NORTH_Y, w: COL_W, h: ROOM_H });
   const wall = CORE_WALLS.cafe;
   b.floor('tile_check', 0, 0, 16, 12, 301);
+  b.area.floorTint = '#d9a441'; // piso próprio, para a sala não se confundir com a praça
   // frontão de mármore atrás da bancada + parede clara com janelas
   b.face(0.5, 9, CORE_WALLS.cafeSplash);
   b.face(9.5, 6, wall);
@@ -190,6 +193,7 @@ export function layoutLounge(): AreaLayout {
   const b = new AreaBuilder(LOUNGE_ID, 'lounge', { x: COL_W, y: SOUTH_Y, w: COL_W, h: ROOM_H });
   const wall = CORE_WALLS.lounge;
   b.floor('wood', 0, 0, 16, 12, 401);
+  b.area.floorTint = '#8a4b2a'; // piso próprio, para a sala não se confundir com a praça
   b.rug(1.5, 3.2, 7, 5.2, '#4f8a5b', 402);
   b.rug(9.2, 4.6, 5.6, 4.4, '#d7c8a8', 403);
   // parede com TV a oeste; vidro a leste; passagem larga no meio
