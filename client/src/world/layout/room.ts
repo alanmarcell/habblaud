@@ -20,6 +20,8 @@ export interface RoomInput {
   id: string;
   slot: number;
   seed: number;
+  /** Render experimental: salão aberto (sem parede do lado de quem é do mesmo salão). */
+  hall?: { l: boolean; r: boolean; x: boolean };
 }
 
 const PLANTS_TALL = ['palm', 'ficus', 'monstera', 'bonsai'] as const;
@@ -110,20 +112,26 @@ export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout
   rug(DOOR_X - 0.25, north ? 9.5 : 2, DOOR_W + 0.5, 1.25, shade(theme.carpet2, -0.1), room.seed + 1);
 
   // ---- paredes
+  const hall = room.hall;
+  // salão: some a parede entre vizinhos do mesmo salão e a do corredor quando o outro lado também é salão
+  const openCorr = !!hall?.x;
   if (north) {
-    b.face(0.5, 15, wall);
-    b.south(0.5, 15, 11, wall, [door]);
+    b.face(hall?.l ? 0 : 0.5, 16 - (hall?.l ? 0 : 0.5) - (hall?.r ? 0 : 0.5), wall);
+    if (!openCorr) b.south(0.5, 15, 11, wall, [door]);
   } else {
-    b.face(0.5, 15, wall, [door]);
-    b.south(0.5, 15, 11, { ...wall, exterior: true });
+    if (!openCorr) b.face(0.5, 15, wall, [door]);
+    b.south(hall?.l ? 0 : 0.5, 16 - (hall?.l ? 0 : 0.5) - (hall?.r ? 0 : 0.5), 11, { ...wall, exterior: true });
     // batente na passagem da porta (a face da parede norte mostra o vão)
-    b.wall('door_frame', DOOR_X + DOOR_W / 2, undefined, { order: 0.05 });
+    if (!openCorr) b.wall('door_frame', DOOR_X + DOOR_W / 2, undefined, { order: 0.05 });
   }
-  b.cap(0, 0, 0.5, 12, wall);
-  b.cap(15.5, 0, 0.5, 12, wall);
+  if (!hall?.l) b.cap(0, 0, 0.5, 12, wall);
+  if (!hall?.r) b.cap(15.5, 0, 0.5, 12, wall);
 
   // ---- caminhabilidade
-  b.walk(1, 2, 14, 9);
+  const wx = hall?.l ? 0 : 1;
+  const ww = 16 - wx - (hall?.r ? 0 : 1);
+  if (openCorr) b.walk(wx, north ? 2 : 0, ww, north ? 10 : 11);
+  else b.walk(wx, 2, ww, 9);
   area.door = north ? { x: rect.x + DOOR_X, y: rect.y + 11, w: DOOR_W, h: 1 } : { x: rect.x + DOOR_X, y: rect.y, w: DOOR_W, h: 2 };
   b.walk(area.door.x - rect.x, area.door.y - rect.y, area.door.w, area.door.h);
 
@@ -278,6 +286,11 @@ export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout
 
   // ---- sombreamento quando a luz está apagada (salas ao norte: a mureta sul fica clara)
   const p = { x: rect.x * TILE, y: rect.y * TILE, w: rect.w * TILE, h: rect.h * TILE };
+  if (openCorr) {
+    const gone = north ? 'south' : 'face';
+    area.wallItems = area.wallItems.filter((w) => w.on !== gone);
+    if (!area.wallItems.some((w) => w.id === area.signId)) area.signId = undefined;
+  }
   area.shade = north ? { x: p.x, y: p.y, w: p.w, h: p.h - TILE } : { x: p.x, y: p.y, w: p.w, h: p.h };
   return b.build();
 }

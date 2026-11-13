@@ -7,6 +7,7 @@ import type { WorldAssets } from '../assets';
 import type { Camera } from '../camera';
 import { COL_W, CORE_COLS, CORRIDOR_Y } from '../constants';
 import { bandRect, isCoreCell } from '../layout/campus';
+import { CAMPUS_EAST, CAMPUS_WEST } from '../../../../shared/campus';
 import { layoutCampusExterior, layoutExterior, slotShell, type ExteriorLayout, type SlotShell } from '../layout/exterior';
 import { slotAt } from '../layout/geometry';
 import { campusSlotAt } from '../../../../shared/campus';
@@ -204,7 +205,7 @@ export class Renderer {
       for (const band of campus.bands) {
         for (let col = band.first; col <= band.last; col++) {
           if (isCoreCell(band.row, col)) continue;
-          const end = col === band.first && col < 6 ? 'west' : col === band.last && col >= 9 ? 'east' : null;
+          const end = col === band.first && col < CAMPUS_WEST ? 'west' : col === band.last && col >= CAMPUS_EAST ? 'east' : null;
           for (const side of [0, 1] as const) addShell(slotShell(campusSlotAt(band.row, col, side), end));
         }
       }
