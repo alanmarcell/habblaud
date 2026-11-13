@@ -12,6 +12,8 @@ do meio (0.**3**.0).
 
 ### Novo
 
+- **Salas de worker com nome de gente.** No campus, a sala de cada pasta de trabalho mostra a tarefa em 1 a 3 palavras ("Catálogo", "Testes balcão"), sem o prefixo da frente nem o número da issue. O campo opcional `nomes` do `campus.json` dá o nome à mão (pasta → nome). Com `?salas=0` na URL some o rótulo das salas de worker e ficam só o setor e a empresa.
+
 - **Planta do campus.** Um botão novo na barra abre a planta: empresas em prédios ou terrenos em volta de um jardim,
   com salas e temas. Ela é reflexo do arquivo `campus.json` na pasta de dados: arraste ou use o botão direito para criar,
   mudar e apagar, ou edite o arquivo e veja a tela mudar sem reiniciar. Cada pasta de projeto cai sempre na mesma empresa.

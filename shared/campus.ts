@@ -309,6 +309,44 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
   return { ...snap, rooms: [...fixed, ...live], agents: seatCharacters(plan, snap.agents).filter((a) => ids.has(a.roomId)) };
 }
 
+/** Acentos que o nome da pasta perde ("preco" vira "preço"); o resto fica como está. */
+const WORDS: Record<string, string> = {
+  preco: 'preço', catalogo: 'catálogo', pecas: 'peças', balcao: 'balcão', manha: 'manhã', agendamento: 'agenda', cotacao: 'cotação',
+  integracao: 'integração', configuracao: 'configuração', pagina: 'página', paginas: 'páginas', relatorio: 'relatório', e2e: 'E2E',
+};
+const MAX_LABEL = 16;
+
+/** Pasta de trabalho em linguagem de gente: sem frente, sem número de issue, 1 a 3 palavras que cabem no rótulo. */
+function humanName(tokens: string[]): string {
+  let words = tokens.filter((t) => !/^\d+$/.test(t) && t.toLowerCase() !== 'amom').map((t) => WORDS[t.toLowerCase()] ?? t);
+  words = words.slice(0, 3);
+  while (words.length > 1 && words.join(' ').length > MAX_LABEL) words.pop();
+  const text = words.join(' ');
+  return text ? text[0].toUpperCase() + text.slice(1) : '';
+}
+
+/**
+ * Nome curto das salas de projeto de uma estrutura: tira o prefixo da frente ("acme-") e o trecho que todas as irmãs
+ * repetem ("car-"), e escreve o que sobra em palavras. `nomes` (campo opcional "nomes" da planta) manda no nome de uma
+ * pasta específica. Salas fixas só passam pela tabela de nomes.
+ */
+export function shortNames(rooms: RoomInfo[], structureName: string, nomes: Record<string, string> = {}): RoomInfo[] {
+  const lead = structureName.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(/\s+/)[0];
+  const live = rooms.filter((r) => r.path);
+  let toks = live.map((r) => {
+    const t = r.name.split(/[-_]+/).filter(Boolean);
+    const u = t.length > 1 && t[0].toLowerCase() === lead ? t.slice(1) : t;
+    return u.length > 1 && (u[0] === 'car' || u[0] === 'produto') ? u.slice(1) : u;
+  });
+  if (toks.length > 1) {
+    let k = 0;
+    while (toks.every((t) => t.length > k + 1 && t[k] === toks[0][k])) k++;
+    toks = toks.map((t) => t.slice(k));
+  }
+  const short = new Map(live.map((r, i) => [r.id, nomes[r.name] ?? (humanName(toks[i]) || 'Geral')]));
+  return rooms.map((r) => (short.has(r.id) ? { ...r, name: short.get(r.id)! } : r));
+}
+
 /** Vagas reservadas por estrutura: abrir uma sala não empurra a estrutura vizinha do mesmo setor. */
 const WING_SLOTS = 6;
 /** Grade do campus: colunas 0-11 a oeste, 12-14 no centro e 15-26 a leste; a praça ocupa o centro da fileira 4. */
@@ -423,7 +461,7 @@ export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapsh
   const seated = seatCharacters(plan, snap.agents);
   [...plan.estruturas]
     .sort((a, b) => dist(a) - dist(b))
-    .forEach((s) => wing(structureView(plan, snap, s.id).rooms.map((r) => ({ ...r, campusGroup: s.nome })), campusSector(s)));
+    .forEach((s) => wing(shortNames(structureView(plan, snap, s.id).rooms, s.nome, (plan as { nomes?: Record<string, string> }).nomes).map((r) => ({ ...r, campusGroup: s.nome })), campusSector(s)));
   const emptiest = (['ne', 'no', 'se', 'so'] as const).reduce((a, b) => ((next.get(b) ?? 0) < (next.get(a) ?? 0) ? b : a));
   wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)), emptiest);
   // salão aberto: cada sala sabe se o vizinho é do mesmo salão (sem atravessar os passeios entre os grupos de colunas)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campusCells, campusSector, campusSlotAt, campusView, applyCharacters, structureView, addStructure, assignProject, canPlace, defaultCampus, GARDEN, moveStructure, parseCampus, promoteRoom, addRoom, structureForPath } from './campus';
+import { shortNames, campusCells, campusSector, campusSlotAt, campusView, applyCharacters, structureView, addStructure, assignProject, canPlace, defaultCampus, GARDEN, moveStructure, parseCampus, promoteRoom, addRoom, structureForPath } from './campus';
 
 describe('planta do campus', () => {
   it('aceita a planta padrão e guarda campos desconhecidos', () => {
@@ -122,5 +122,17 @@ describe('planta do campus', () => {
     expect(halls.some((r) => r.campusHall!.l || r.campusHall!.r || r.campusHall!.x)).toBe(true);
     const plain = campusView({ ...p, estruturas: p.estruturas.map((s) => ({ ...s, salao: false })) }, { rooms, agents: [] } as never).rooms;
     expect(plain.every((r) => !r.campusHall)).toBe(true);
+  });
+});
+
+describe('shortNames', () => {
+  const room = (id: string, name: string, path = '/x') => ({ id, name, path }) as never;
+  it('tira a frente e o trecho que as irmãs repetem, e deixa as salas fixas como estão', () => {
+    const out = shortNames([room('a', 'acme-car-pecas-livre'), room('b', 'acme-car-textos-ramo'), room('c', 'Chefes', '')], 'Acme Garage');
+    expect(out.map((r) => r.name)).toEqual(['Peças livre', 'Textos ramo', 'Chefes']);
+  });
+  it('tira o número da issue e respeita o nome dado à mão', () => {
+    const out = shortNames([room('a', 'acme-produto-preco-agendamento-ISSUE-1'), room('b', 'acme-produto-360dialog-ISSUE-2')], 'Acme Produto', { 'acme-produto-360dialog-ISSUE-2': 'WhatsApp' });
+    expect(out.map((r) => r.name)).toEqual(['Preço agenda', 'WhatsApp']);
   });
 });

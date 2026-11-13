@@ -206,7 +206,7 @@ export class Renderer {
         for (let col = band.first; col <= band.last; col++) {
           if (isCoreCell(band.row, col)) continue;
           const end = col === band.first && col < CAMPUS_WEST ? 'west' : col === band.last && col >= CAMPUS_EAST ? 'east' : null;
-          for (const side of [0, 1] as const) addShell(slotShell(campusSlotAt(band.row, col, side), end));
+          for (const side of [0, 1] as const) addShell(slotShell(campusSlotAt(band.row, col, side), end, true));
         }
       }
     } else {

@@ -151,7 +151,7 @@ export function layoutCampusExterior(rect: TileRect, occupied: readonly TileRect
 }
 
 /** Parede externa + jardim de um slot vazio: deck de madeira com mesas e guarda-sóis, canteiros e caminho. */
-export function slotShell(slot: number, end: 'east' | 'west' | null): SlotShell {
+export function slotShell(slot: number, end: 'east' | 'west' | null, plain = false): SlotShell {
   const side = slotSide(slot);
   const rect = slotRect(slot);
   const base = rect.y - (side === 'north' ? 0 : SOUTH_Y);
@@ -179,10 +179,12 @@ export function slotShell(slot: number, end: 'east' | 'west' | null): SlotShell 
     );
     if (end) walls.push({ kind: 'cap', x: end === 'east' ? x0 + W - TILE / 2 : x0, y: fy, w: TILE / 2, h: 2 * TILE, style: EXTERIOR_WALL });
     // caminho do gramado até o deck, deck no meio e canteiros sob as janelas
-    floors.push({ kind: 'sidewalk', x: x0 + T(7), y: T(rect.y), w: T(2), h: T(3), seed: slot });
-    deck(3, 3, 10, 5);
-    props.push({ kind: 'parasol', x: x0 + T(5.5), y: T(rect.y + 6) + 4, seed: seed(), slot });
-    props.push({ kind: 'parasol', x: x0 + T(10.5), y: T(rect.y + 6) + 4, seed: seed(), slot });
+    if (!plain) {
+      floors.push({ kind: 'sidewalk', x: x0 + T(7), y: T(rect.y), w: T(2), h: T(3), seed: slot });
+      deck(3, 3, 10, 5);
+      props.push({ kind: 'parasol', x: x0 + T(5.5), y: T(rect.y + 6) + 4, seed: seed(), slot });
+      props.push({ kind: 'parasol', x: x0 + T(10.5), y: T(rect.y + 6) + 4, seed: seed(), slot });
+    }
     props.push({ kind: 'bush', x: x0 + T(3.5), y: T(rect.y + 3) + 6, seed: seed(), slot });
     props.push({ kind: 'bush', x: x0 + T(12.5), y: T(rect.y + 3) + 6, seed: seed(), slot });
     for (const cx of [3, 8, 13]) props.push({ kind: 'flowers', x: x0 + T(cx), y: T(rect.y + 9) + 12, seed: slot * 3 + cx, slot });
@@ -194,17 +196,21 @@ export function slotShell(slot: number, end: 'east' | 'west' | null): SlotShell 
     // mureta externa fechando o corredor (linha 17) e jardim abaixo, ligado à calçada da rua
     walls.push({ kind: 'south', x: x0, y: (base + SOUTH_Y) * TILE, w: W, style: EXTERIOR_WALL });
     if (end) walls.push({ kind: 'cap', x: end === 'east' ? x0 + W - TILE / 2 : x0, y: (base + SOUTH_Y) * TILE, w: TILE / 2, h: TILE, style: EXTERIOR_WALL });
-    floors.push({ kind: 'sidewalk', x: x0 + T(7), y: T(rect.y + 1), w: T(2), h: T(rect.h - 1), seed: slot });
-    // trecho entre a fachada e a calçada: só existe enquanto o slot está vazio (a cerca viva fecha)
-    props.push({ kind: 'paving', x: x0 + T(7), y: T(base + BUILDING_H), seed: slot, slot });
-    deck(3, 3.5, 10, 5);
-    props.push({ kind: 'parasol', x: x0 + T(5.5), y: T(rect.y + 6.5) + 4, seed: seed(), slot });
-    props.push({ kind: 'parasol', x: x0 + T(10.5), y: T(rect.y + 6.5) + 4, seed: seed(), slot });
+    if (!plain) {
+      floors.push({ kind: 'sidewalk', x: x0 + T(7), y: T(rect.y + 1), w: T(2), h: T(rect.h - 1), seed: slot });
+      // trecho entre a fachada e a calçada: só existe enquanto o slot está vazio (a cerca viva fecha)
+      props.push({ kind: 'paving', x: x0 + T(7), y: T(base + BUILDING_H), seed: slot, slot });
+      deck(3, 3.5, 10, 5);
+      props.push({ kind: 'parasol', x: x0 + T(5.5), y: T(rect.y + 6.5) + 4, seed: seed(), slot });
+      props.push({ kind: 'parasol', x: x0 + T(10.5), y: T(rect.y + 6.5) + 4, seed: seed(), slot });
+    }
     props.push({ kind: 'bush', x: x0 + T(3.5), y: T(rect.y + 4) + 4, seed: seed(), slot });
     props.push({ kind: 'bush', x: x0 + T(12.5), y: T(rect.y + 4) + 4, seed: seed(), slot });
     for (const cx of [3, 13]) props.push({ kind: 'flowers', x: x0 + T(cx), y: T(rect.y + 2), seed: slot * 3 + cx, slot });
-    props.push({ kind: 'bench', x: x0 + T(4), y: T(rect.y + 10) + 6, seed: slot, slot });
-    props.push({ kind: 'bench', x: x0 + T(12), y: T(rect.y + 10) + 6, seed: slot + 1, slot });
+    if (!plain) {
+      props.push({ kind: 'bench', x: x0 + T(4), y: T(rect.y + 10) + 6, seed: slot, slot });
+      props.push({ kind: 'bench', x: x0 + T(12), y: T(rect.y + 10) + 6, seed: slot + 1, slot });
+    }
     props.push({ kind: 'tree', x: x0 + T(1) + 6, y: T(rect.y + 11), seed: seed(), slot });
     props.push({ kind: rng() < 0.5 ? 'pine' : 'tree', x: x0 + T(15) - 6, y: T(rect.y + 11) + 4, seed: seed(), slot });
     props.push({ kind: 'rock', x: x0 + T(14), y: T(rect.y + 2) + 4, seed: slot + 3, slot });
