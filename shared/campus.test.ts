@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shortNames, campusCells, campusSector, campusSlotAt, campusView, applyCharacters, structureView, addStructure, assignProject, canPlace, defaultCampus, GARDEN, moveStructure, parseCampus, promoteRoom, addRoom, structureForPath } from './campus';
+import { frontOf, shortNames, campusCells, campusSector, campusSlotAt, campusView, applyCharacters, structureView, addStructure, assignProject, canPlace, defaultCampus, GARDEN, moveStructure, parseCampus, promoteRoom, addRoom, structureForPath } from './campus';
 
 describe('planta do campus', () => {
   it('aceita a planta padrão e guarda campos desconhecidos', () => {
@@ -134,5 +134,101 @@ describe('shortNames', () => {
   it('tira o número da issue e respeita o nome dado à mão', () => {
     const out = shortNames([room('a', 'acme-produto-preco-agendamento-ISSUE-1'), room('b', 'acme-produto-360dialog-ISSUE-2')], 'Acme Produto', { 'acme-produto-360dialog-ISSUE-2': 'WhatsApp' });
     expect(out.map((r) => r.name)).toEqual(['Preço agenda', 'WhatsApp']);
+  });
+});
+
+describe('salas fixas por frente', () => {
+  const temas = defaultCampus().temas;
+  const est = (id: string, nome: string, extra: object = {}) => ({ id, nome, tipo: 'predio' as const, tema: 'generico', x: 30, y: 0, w: 4, h: 4, salas: [], projetos: [], ...extra });
+  const plan = {
+    versao: 1 as const,
+    temas,
+    salasFixas: true,
+    avulsos: 'avulsos',
+    estruturas: [
+      est('garage', 'Garage', { salao: true, ilhas: 1 }),
+      est('amom', 'Amom', { salao: true, ilhas: 1 }),
+      est('avulsos', 'Avulsos'),
+      est('dir', 'Diretoria', { salas: [{ id: 'amom', nome: 'AMOM' }] }),
+    ],
+    frentes: [
+      { sessao: 'acme-car-*', estrutura: 'garage' },
+      { sessao: 'amom-*', estrutura: 'amom' },
+      { sessao: 'habblaud-*', estrutura: 'amom' },
+    ],
+    rotas: [{ sessao: 'AMOM', sala: 'dir/amom' }],
+  };
+  const main = (id: string, title: string, roomId = 'cwd') => ({ id, kind: 'main', title, roomId, name: 'x', seed: 1, look: 'f' });
+  const snap = (agents: object[], rooms: object[] = []) => ({ rooms, agents }) as never;
+
+  it('o arquivo é validado: avulsos, frentes e ilhas', () => {
+    expect(parseCampus(plan).ok).toBe(true);
+    expect(parseCampus({ ...plan, avulsos: 'nada' }).ok).toBe(false);
+    expect(parseCampus({ ...plan, frentes: [{ sessao: 'x', estrutura: 'nada' }] }).ok).toBe(false);
+    expect(parseCampus({ ...plan, salasFixas: 'sim' }).ok).toBe(false);
+    expect(parseCampus({ ...plan, estruturas: [est('garage', 'Garage', { ilhas: 99 })] }).ok).toBe(false);
+  });
+
+  it('worker novo da frente cai na sala dela, mesmo com a pasta em outro lugar', () => {
+    const v = structureView(plan, snap([main('1', 'acme-car-x', 'qualquer-pasta')]), 'garage');
+    expect(v.agents.map((a) => a.roomId)).toEqual(['campus:garage:ilha-1']);
+    expect(frontOf(plan, 'ACME-CAR-X')).toBe('garage');
+  });
+
+  it('o padrão mais específico vence, e o resto vai ao Avulsos', () => {
+    const p = { ...plan, frentes: [...plan.frentes, { sessao: 'amom-garage-*', estrutura: 'garage' }] };
+    expect(frontOf(p, 'amom-garage-1')).toBe('garage');
+    expect(frontOf(p, 'amom-x')).toBe('amom');
+    const v = campusView(plan, snap([main('1', 'sessao-desconhecida'), main('2', 'amom-a')]));
+    expect(v.agents.map((a) => a.roomId)).toEqual(['campus:avulsos:ilha-1', 'campus:amom:ilha-1']);
+  });
+
+  it('o campus não cria sala por pasta: só as das estruturas', () => {
+    const v = campusView(plan, snap([main('1', 'acme-car-x')], [{ id: 'cwd', path: '/home/a/pasta-nova', name: 'pasta-nova' }]));
+    expect(v.rooms.map((r) => r.id).sort()).toEqual(['campus:amom:ilha-1', 'campus:dir:amom', 'campus:garage:ilha-1']);
+  });
+
+  it('a ilha nova só abre quando a anterior enche (6 lugares), em ordem estável pela chave do papel', () => {
+    const titles = Array.from({ length: 7 }, (_, i) => `acme-car-w${i}`);
+    const a = campusView(plan, snap(titles.map((t, i) => main(String(i), t))));
+    expect(a.rooms.filter((r) => r.id.startsWith('campus:garage')).length).toBe(2);
+    const by = new Map(a.agents.map((x) => [x.title, x.roomId]));
+    expect(by.get('acme-car-w0')).toBe('campus:garage:ilha-1');
+    expect(by.get('acme-car-w6')).toBe('campus:garage:ilha-2');
+    // a ordem de chegada não muda a sala de ninguém
+    const b = campusView(plan, snap([...titles].reverse().map((t, i) => main(`z${i}`, t))));
+    expect(new Map(b.agents.map((x) => [x.title, x.roomId]))).toEqual(by);
+  });
+
+  it('a sala fixa existe mesmo vazia, e a rota leva o Boss à sala própria da diretoria', () => {
+    const v = campusView(plan, snap([main('1', 'AMOM')]));
+    expect(v.rooms.some((r) => r.id === 'campus:garage:ilha-1')).toBe(true);
+    expect(v.agents[0].roomId).toBe('campus:dir:amom');
+  });
+
+  it('subagente acompanha o principal', () => {
+    const v = campusView(plan, snap([main('1', 'acme-car-x'), { id: '2', kind: 'sub', parentId: '1', roomId: 'cwd', title: 't' }]));
+    expect(v.agents.map((a) => a.roomId)).toEqual(['campus:garage:ilha-1', 'campus:garage:ilha-1']);
+  });
+
+  it('mesmo papel, mesmo personagem: sobrevive a troca de id da sessão e a renovação', () => {
+    const antes = applyCharacters(plan, snap([main('conta:100', 'acme-car-x'), main('conta:101', 'acme-car-y')])).agents;
+    const depois = applyCharacters(plan, snap([main('conta:555', 'Acme-Car-X')])).agents;
+    const x = antes[0];
+    expect(depois[0]).toMatchObject({ name: x.name, seed: x.seed, look: x.look });
+    expect(antes[0].name).not.toBe(antes[1].name);
+  });
+
+  it('personagem escrito no arquivo manda, e o nome dele não é reusado', () => {
+    const p = { ...plan, personagens: [{ sessao: 'AMOM', nome: 'Sofia', seed: 9 }] };
+    const out = applyCharacters(p, snap([main('1', 'AMOM'), ...Array.from({ length: 30 }, (_, i) => main(`w${i}`, `acme-car-w${i}`))])).agents;
+    expect(out[0]).toMatchObject({ name: 'Sofia', seed: 9 });
+    expect(out.slice(1).every((a) => a.name !== 'Sofia')).toBe(true);
+  });
+
+  it('fora do modo salas fixas nada muda: o campus segue criando sala pela pasta', () => {
+    const v = campusView({ ...plan, salasFixas: false }, snap([main('1', 'acme-car-x', 'cwd')], [{ id: 'cwd', path: '/home/a/pasta-nova', name: 'pasta-nova' }]));
+    expect(v.rooms.some((r) => r.id === 'cwd')).toBe(true);
+    expect(v.agents[0].roomId).toBe('cwd');
   });
 });

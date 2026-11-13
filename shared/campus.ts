@@ -2,7 +2,9 @@
 // reflexo um do outro: a tela só altera a planta por estas funções puras, e o servidor valida tudo com parseCampus.
 import type { AppearanceParts } from './appearance';
 import { parseAppearanceParts } from './appearance';
+import { hash32 } from './hash';
 import { tr } from './i18n';
+import { pickName } from './names';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from './types';
 
 export interface CampusTheme {
@@ -38,6 +40,14 @@ export interface CampusStructure {
   projetos: string[];
   /** Salão: as salas viram um salão aberto, sem paredes entre elas. */
   salao?: boolean;
+  /** Salas fixas por frente: quantas ilhas de 6 lugares o salão tem no mínimo (cresce sozinho com os workers). */
+  ilhas?: number;
+}
+
+/** Frente: a sessão cujo título casa com `sessao` (com `*`, sem diferenciar maiúscula) trabalha na estrutura `estrutura`. */
+export interface CampusFront {
+  sessao: string;
+  estrutura: string;
 }
 
 /** Personagem fixo: a sessão cujo título casa com `sessao` (com `*`) tem sempre esta cara. */
@@ -58,7 +68,16 @@ export interface CampusPlan {
   personagens?: CampusCharacter[];
   /** Rota: a sessão cujo título casa com `sessao` trabalha na sala `sala`, sem trocar de cara. */
   rotas?: { sessao: string; sala: string }[];
+  /** Modo salas fixas: a sala vem da frente (título da sessão), não da pasta. O campus nunca cria sala por cwd. */
+  salasFixas?: boolean;
+  /** Frentes reconhecidas no modo salas fixas. O padrão mais específico vence. */
+  frentes?: CampusFront[];
+  /** Estrutura que recebe as sessões sem frente reconhecida ("Avulsos"). */
+  avulsos?: string;
 }
+
+/** Lugares por ilha de trabalho (a ilha da sala de projeto tem 6 mesas). */
+export const ISLAND_SEATS = 6;
 
 export const GARDEN = { x: -6, y: -4, w: 12, h: 8 } as const;
 /** Limite da planta em células, a partir do centro. */
@@ -118,6 +137,19 @@ export function parseCampus(raw: unknown): CampusParse {
       rooms.add(r.id);
     }
     if (s.salao !== undefined && typeof s.salao !== 'boolean') return bad(tr('estrutura "{0}": "salao" precisa ser true ou false', [id]));
+    if (s.ilhas !== undefined && (!Number.isInteger(s.ilhas) || (s.ilhas as number) < 0 || (s.ilhas as number) > 12)) {
+      return bad(tr('estrutura "{0}": "ilhas" precisa ser um número de 0 a 12', [id]));
+    }
+  }
+  if (raw.salasFixas !== undefined && typeof raw.salasFixas !== 'boolean') return bad(tr('"salasFixas" precisa ser true ou false'));
+  if (raw.avulsos !== undefined && !(raw.estruturas as CampusStructure[]).some((e) => e.id === raw.avulsos)) return bad(tr('"avulsos" precisa ser o id de uma estrutura'));
+  if (raw.frentes !== undefined) {
+    if (!Array.isArray(raw.frentes)) return bad(tr('"frentes" precisa ser uma lista'));
+    for (const f of raw.frentes as unknown[]) {
+      if (!isObject(f) || typeof f.sessao !== 'string' || !f.sessao || !(raw.estruturas as CampusStructure[]).some((e) => e.id === f.estrutura)) {
+        return bad(tr('toda frente precisa de "sessao" e de uma "estrutura" que exista'));
+      }
+    }
   }
   if (raw.rotas !== undefined) {
     if (!Array.isArray(raw.rotas)) return bad(tr('"rotas" precisa ser uma lista'));
@@ -267,25 +299,75 @@ function hashId(id: string): number {
   return h >>> 0;
 }
 
-/** Aplica os personagens fixos: mesmo título de sessão, mesma cara e nome em todo o Habblaud. */
+/** Chave do papel de uma sessão: o título em minúsculas. Sobrevive a /clear, renovação e troca de session id. */
+export function roleKey(a: Pick<AgentInfo, 'title' | 'id'>): string {
+  return (a.title ?? a.id).toLowerCase();
+}
+
+/**
+ * Aplica os personagens fixos: mesmo título de sessão, mesma cara e nome em todo o Habblaud. No modo salas fixas, o
+ * papel sem personagem escrito no arquivo ganha nome, visual e seed determinísticos pela chave do papel (o título).
+ */
 export function applyCharacters(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapshot {
-  const list = plan.personagens;
-  if (!list?.length) return snap;
+  const list = plan.personagens ?? [];
+  if (!list.length && !plan.salasFixas) return snap;
+  const byRole = new Map<string, { name: string; look: 'f' | 'm' }>();
+  if (plan.salasFixas) {
+    const used = new Set(list.map((p) => p.nome));
+    const keys = [...new Set(snap.agents.filter((a) => a.kind === 'main' && a.title && !list.some((p) => patternMatches(p.sessao, a.title!))).map(roleKey))].sort();
+    for (const k of keys) {
+      const n = pickName(k, used);
+      used.add(n.name);
+      byRole.set(k, n);
+    }
+  }
   const agents = snap.agents.map((a): AgentInfo => {
-    const c = a.kind === 'main' && a.title ? list.find((p) => patternMatches(p.sessao, a.title!)) : undefined;
-    return c ? { ...a, name: c.nome, seed: c.seed, look: c.look ?? a.look, parts: c.parts } : a;
+    if (a.kind !== 'main' || !a.title) return a;
+    const c = list.find((p) => patternMatches(p.sessao, a.title!));
+    if (c) return { ...a, name: c.nome, seed: c.seed, look: c.look ?? a.look, parts: c.parts };
+    const n = byRole.get(roleKey(a));
+    return n ? { ...a, name: n.name, look: n.look, seed: hash32(roleKey(a)), parts: undefined } : a;
   });
   return { ...snap, agents };
 }
 
-/** Leva cada personagem fixo à sala dele. Os subagentes vão junto, para seguirem o principal. */
+/** Frente de um título: a do padrão mais específico (mais caracteres fixos) que casar, sem diferenciar maiúscula. */
+export function frontOf(plan: CampusPlan, title: string): string | undefined {
+  let best: string | undefined;
+  let bestLen = -1;
+  for (const f of plan.frentes ?? []) {
+    const len = f.sessao.replace(/\*/g, '').length;
+    if (len > bestLen && patternMatches(f.sessao.toLowerCase(), title.toLowerCase())) {
+      best = f.estrutura;
+      bestLen = len;
+    }
+  }
+  return best;
+}
+
+const ilhaId = (structure: string, n: number) => `campus:${structure}:ilha-${n}`;
+
+/**
+ * Leva cada agente principal à sala dele; os subagentes vão junto, para seguirem o principal. Personagem com sala e rota
+ * mandam. No modo salas fixas, o resto vai pela frente (ou ao Avulsos) e senta nas ilhas do salão, em ordem estável
+ * pela chave do papel: a ilha n+1 só abre quando a n enche.
+ */
 function seatCharacters(plan: CampusPlan, agents: readonly AgentInfo[]): AgentInfo[] {
   const moved = new Map<string, string>();
+  const pool = new Map<string, AgentInfo[]>();
   for (const a of agents) {
     const c = a.kind === 'main' && a.title ? plan.personagens?.find((p) => p.sala && patternMatches(p.sessao, a.title!)) : undefined;
     if (c?.sala) moved.set(a.id, `campus:${c.sala.replace('/', ':')}`);
     const rota = !c && a.kind === 'main' && a.title ? plan.rotas?.find((p) => patternMatches(p.sessao, a.title!)) : undefined;
     if (rota) moved.set(a.id, `campus:${rota.sala.replace('/', ':')}`);
+    if (plan.salasFixas && a.kind === 'main' && !moved.has(a.id)) {
+      const sid = (a.title ? frontOf(plan, a.title) : undefined) ?? plan.avulsos;
+      if (sid) pool.set(sid, [...(pool.get(sid) ?? []), a]);
+    }
+  }
+  for (const [sid, list] of pool) {
+    list.sort((x, y) => (roleKey(x) < roleKey(y) ? -1 : roleKey(x) > roleKey(y) ? 1 : x.id < y.id ? -1 : 1));
+    list.forEach((a, i) => moved.set(a.id, ilhaId(sid, Math.floor(i / ISLAND_SEATS) + 1)));
   }
   return agents.map((a) => {
     const to = moved.get(a.id) ?? (a.parentId ? moved.get(a.parentId) : undefined);
@@ -293,11 +375,28 @@ function seatCharacters(plan: CampusPlan, agents: readonly AgentInfo[]): AgentIn
   });
 }
 
+/** Salas fixas de uma estrutura no modo salas fixas: as do arquivo, mais as ilhas do salão (as que o arquivo pede ou os workers enchem). */
+function fixedRooms(plan: CampusPlan, s: CampusStructure, seated: readonly AgentInfo[]): RoomInfo[] {
+  const base = plan.temas[s.tema];
+  const prefix = ilhaId(s.id, 0).slice(0, -1);
+  let n = s.ilhas ?? 0;
+  for (const a of seated) if (a.roomId.startsWith(prefix)) n = Math.max(n, Number(a.roomId.slice(prefix.length)) || 0);
+  const rooms = s.salas.map((r) => ({ id: `campus:${s.id}:${r.id}`, name: r.nome, theme: plan.temas[r.tema ?? s.tema] ?? base }));
+  for (let k = 1; k <= n; k++) rooms.push({ id: ilhaId(s.id, k), name: k === 1 ? s.nome : `${s.nome} ${k}`, theme: base });
+  return rooms.map((r, i): RoomInfo => ({ id: r.id, name: r.name, path: '', slot: i, seed: hashId(r.id), createdAt: 0, campusTheme: r.theme }));
+}
+
 /** O escritório visto de dentro de uma estrutura: as salas fixas dela, os projetos que caem nela e os seus agentes. */
 export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string): OfficeSnapshot {
   const s = plan.estruturas.find((e) => e.id === id);
   if (!s) return snap;
   const base = plan.temas[s.tema];
+  if (plan.salasFixas) {
+    const seated = seatCharacters(plan, snap.agents);
+    const rooms = fixedRooms(plan, s, seated);
+    const ids = new Set(rooms.map((r) => r.id));
+    return { ...snap, rooms, agents: seated.filter((a) => ids.has(a.roomId)) };
+  }
   const fixed = s.salas.map((r, i): RoomInfo => {
     const roomId = `campus:${s.id}:${r.id}`;
     return { id: roomId, name: r.nome, path: '', slot: i, seed: hashId(roomId), createdAt: 0, campusTheme: plan.temas[r.tema ?? s.tema] ?? base };
@@ -463,7 +562,8 @@ export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapsh
     .sort((a, b) => dist(a) - dist(b))
     .forEach((s) => wing(shortNames(structureView(plan, snap, s.id).rooms, s.nome, (plan as { nomes?: Record<string, string> }).nomes).map((r) => ({ ...r, campusGroup: s.nome })), campusSector(s)));
   const emptiest = (['ne', 'no', 'se', 'so'] as const).reduce((a, b) => ((next.get(b) ?? 0) < (next.get(a) ?? 0) ? b : a));
-  wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)), emptiest);
+  // salas fixas: nenhuma sala nasce da pasta; quem não tem frente vai ao Avulsos
+  if (!plan.salasFixas) wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)), emptiest);
   // salão aberto: cada sala sabe se o vizinho é do mesmo salão (sem atravessar os passeios entre os grupos de colunas)
   const halls = new Set(plan.estruturas.filter((s) => s.salao).map((s) => s.nome));
   const bySlot = new Map(rooms.map((r) => [r.slot, r]));
