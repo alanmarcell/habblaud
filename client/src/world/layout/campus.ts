@@ -1,6 +1,6 @@
 // Campus: praça central, núcleo comum acima dela, passeios e corredores das fileiras onde há sala. Coordenadas fixas:
 // uma sala nova nunca empurra as outras, só amplia a área desenhada.
-import { CAMPUS_CORE_COLS, CAMPUS_CORE_ROW } from '../../../../shared/campus';
+import { CAMPUS_CORE_COLS, CAMPUS_CORE_ROW, CAMPUS_EAST, CAMPUS_WEST } from '../../../../shared/campus';
 import { BUILDING_H, CAMPUS_ROW_H, CAMPUS_TRUNK_W, COL_W, CORRIDOR_H, CORRIDOR_Y } from '../constants';
 import { AreaBuilder } from './builder';
 import { CORRIDOR_ID } from './corridor';
@@ -16,30 +16,21 @@ export interface CampusBand {
 
 const RUNNERS = ['#8b9bb0', '#8597ab', '#909fb3'] as const;
 
-export const CAMPUS_CENTER_X = campusColX(6);
+export const CAMPUS_CENTER_X = campusColX(CAMPUS_WEST);
 const CENTER_W = 3 * COL_W;
 const WEST_TRUNK_X = CAMPUS_CENTER_X - CAMPUS_TRUNK_W;
 const EAST_TRUNK_X = CAMPUS_CENTER_X + CENTER_W;
 const PLAZA_Y = campusRowY(CAMPUS_CORE_ROW) + BUILDING_H;
 const PLAZA_H = CAMPUS_ROW_H + 4;
 export const PLAZA: TileRect = { x: CAMPUS_CENTER_X, y: PLAZA_Y, w: CENTER_W, h: PLAZA_H };
-/** Canteiros nos quatro cantos da praça (tiles locais). */
-const BED_W = 10;
-const BED_H = 8;
-export const PLAZA_BEDS = [
-  [2, 2],
-  [CENTER_W - BED_W - 2, 2],
-  [2, PLAZA_H - BED_H - 2],
-  [CENTER_W - BED_W - 2, PLAZA_H - BED_H - 2],
-] as const;
 const FOUNTAIN = { w: 16, h: 9 };
 
 export function campusBands(slots: Iterable<number>): CampusBand[] {
   const bands = new Map<string, CampusBand>();
   const add = (row: number, col: number) => {
-    const group = col < 6 ? 'o' : col < 9 ? 'c' : 'l';
+    const group = col < CAMPUS_WEST ? 'o' : col < CAMPUS_EAST ? 'c' : 'l';
     const key = `${row}:${group}`;
-    const cur = bands.get(key) ?? (group === 'o' ? { row, first: col, last: 5 } : group === 'c' ? { row, first: 6, last: 8 } : { row, first: 9, last: col });
+    const cur = bands.get(key) ?? (group === 'o' ? { row, first: col, last: CAMPUS_WEST - 1 } : group === 'c' ? { row, first: CAMPUS_WEST, last: CAMPUS_EAST - 1 } : { row, first: CAMPUS_EAST, last: col });
     cur.first = Math.min(cur.first, col);
     cur.last = Math.max(cur.last, col);
     bands.set(key, cur);
@@ -61,11 +52,11 @@ export function isCoreCell(row: number, col: number): boolean {
 /** Corredor de uma fileira: aberto para o passeio do lado da praça, com vidro na ponta de fora. */
 export function layoutBandCorridor(band: CampusBand): AreaLayout {
   const r = bandRect(band);
-  const core = band.row === CAMPUS_CORE_ROW && band.first === 6;
+  const core = band.row === CAMPUS_CORE_ROW && band.first === CAMPUS_WEST;
   const id = core ? CORRIDOR_ID : `${CORRIDOR_ID}:${band.row}:${band.first}`;
   const b = new AreaBuilder(id, 'corridor', { x: r.x, y: r.y + CORRIDOR_Y, w: r.w, h: CORRIDOR_H });
   b.floor('concrete', 0, 0, r.w, CORRIDOR_H, 800 + band.row);
-  const glass = band.first < 6 ? 0 : band.last >= 9 ? r.w - 1 : -1;
+  const glass = band.first < CAMPUS_WEST ? 0 : band.last >= CAMPUS_EAST ? r.w - 1 : -1;
   if (glass >= 0) for (let ly = 0; ly < CORRIDOR_H; ly++) b.furn('glass_partition', glass, ly, ly === 0 || ly === CORRIDOR_H - 1 ? 'end' : 'v', { order: 0.1 });
   b.walk(glass === 0 ? 1 : 0, 0, glass >= 0 ? r.w - 1 : r.w, CORRIDOR_H);
   for (let c = 0; c * COL_W < r.w; c++) {
@@ -77,13 +68,12 @@ export function layoutBandCorridor(band: CampusBand): AreaLayout {
   return b.build();
 }
 
-/** Praça quadrada: piso de pedra, fonte no meio, canteiros nos cantos, bancos e pontos de conversa. */
+/** Praça: piso de pedra, fonte no meio e, nos quatro cantos, Recepção, Copa, Banheiros e Lounge. */
 export function layoutPlaza(): AreaLayout {
   const b = new AreaBuilder('core:praca', 'corridor', PLAZA);
   b.floor('sidewalk', 0, 0, PLAZA.w, PLAZA.h, 901);
   b.walk(0, 0, PLAZA.w, PLAZA.h);
-  for (const [lx, ly] of PLAZA_BEDS) b.floor('grass', lx, ly, BED_W, BED_H, 902 + lx + ly);
-  const blocked: TileRect[] = PLAZA_BEDS.map(([lx, ly]) => ({ x: PLAZA.x + lx, y: PLAZA.y + ly, w: BED_W, h: BED_H }));
+  const blocked: TileRect[] = coreCorners().map(([dx, dy]) => ({ x: dx, y: dy, w: COL_W, h: 12 }));
   const fx = Math.floor((PLAZA.w - FOUNTAIN.w) / 2);
   const fy = Math.floor((PLAZA.h - FOUNTAIN.h) / 2);
   blocked.push({ x: PLAZA.x + fx, y: PLAZA.y + fy, w: FOUNTAIN.w, h: FOUNTAIN.h });
@@ -101,6 +91,18 @@ export function layoutPlaza(): AreaLayout {
     b.spot('talk', x + 1, y + 3, 'left', { group: `talk:praca:${i}`, dx: 1 });
   });
   return b.build();
+}
+
+/** Canto (x, y em tiles do mundo) de cada sala do núcleo dentro da praça: recepção, banheiros, copa, lounge. */
+export function coreCorners(): [number, number][] {
+  const top = PLAZA.y;
+  const bottom = PLAZA.y + PLAZA.h - 12;
+  return [
+    [PLAZA.x, top],
+    [PLAZA.x, bottom],
+    [PLAZA.x + PLAZA.w - COL_W, top],
+    [PLAZA.x + PLAZA.w - COL_W, bottom],
+  ];
 }
 
 export function fountainBase(): { x: number; y: number } {

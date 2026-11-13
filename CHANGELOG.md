@@ -18,6 +18,12 @@ do meio (0.**3**.0).
   Botão direito › Entrar mostra o escritório em pixel art só daquela estrutura, com as salas fixas e as cores do tema.
   Com o arquivo, o escritório vira campus: praça central com fonte, áreas comuns e ferramentas coladas nela e oito setores em volta, nos lados e nas diagonais. Cada empresa cresce para fora a partir da posição dela na planta, tem placa própria e fica em vagas fixas.
   Personagens fixos: a lista `personagens` do arquivo dá sempre o mesmo nome e a mesma cara a uma sessão.
+  Recepção, Copa, Banheiros e Lounge ficam nos quatro cantos da praça, e a fileira de cima dela fica livre para salas.
+  A grade tem 27 colunas: cada lado enche a fileira para fora antes de subir, e o campus ocupa a largura de uma tela ultrawide.
+  Salão aberto: com `"salao": true`, as salas de uma estrutura perdem as paredes entre si e o corredor vira o meio do
+  salão; cada pasta de projeto continua com a sua ilha de mesas e a sua placa.
+  Rotas: a lista `rotas` do arquivo leva a sessão cujo título casa com `sessao` (com `*`) à sala `estrutura/sala`, sem
+  trocar a cara dela; os subagentes vão junto.
 
 ## [1.0.3] - 2026-10-16
 

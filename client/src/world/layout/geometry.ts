@@ -1,5 +1,5 @@
 // Geometria do prédio: mapeamento de slots, colunas e retângulos. Puro e testável.
-import { CAMPUS_COLS, CAMPUS_SLOT } from '../../../../shared/campus';
+import { CAMPUS_COLS, CAMPUS_EAST, CAMPUS_SLOT, CAMPUS_WEST } from '../../../../shared/campus';
 import { BUILDING_H, CAMPUS_ROW_H, CAMPUS_TRUNK_W, COL_W, CORE_COLS, CORRIDOR_H, CORRIDOR_Y, NORTH_Y, ROOM_H, SOUTH_Y, TILE } from '../constants';
 import type { TileRect } from './types';
 
@@ -20,7 +20,7 @@ export function campusSlotCol(slot: number): number {
 
 /** Tile x de uma coluna do campus: os passeios separam o centro dos lados. */
 export function campusColX(col: number): number {
-  return col * COL_W + (col >= 6 ? CAMPUS_TRUNK_W : 0) + (col >= 9 ? CAMPUS_TRUNK_W : 0);
+  return col * COL_W + (col >= CAMPUS_WEST ? CAMPUS_TRUNK_W : 0) + (col >= CAMPUS_EAST ? CAMPUS_TRUNK_W : 0);
 }
 
 export function campusRowY(row: number): number {

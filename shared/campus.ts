@@ -36,6 +36,8 @@ export interface CampusStructure {
   salas: CampusRoom[];
   /** Pastas de projeto que caem aqui, com `*` como curinga. Vence o padrão mais longo que casar. */
   projetos: string[];
+  /** Salão: as salas viram um salão aberto, sem paredes entre elas. */
+  salao?: boolean;
 }
 
 /** Personagem fixo: a sessão cujo título casa com `sessao` (com `*`) tem sempre esta cara. */
@@ -54,6 +56,8 @@ export interface CampusPlan {
   temas: Record<string, CampusTheme>;
   estruturas: CampusStructure[];
   personagens?: CampusCharacter[];
+  /** Rota: a sessão cujo título casa com `sessao` trabalha na sala `sala`, sem trocar de cara. */
+  rotas?: { sessao: string; sala: string }[];
 }
 
 export const GARDEN = { x: -6, y: -4, w: 12, h: 8 } as const;
@@ -112,6 +116,16 @@ export function parseCampus(raw: unknown): CampusParse {
       if (!isObject(r) || !isName(r.id) || !isName(r.nome) || rooms.has(r.id)) return bad(tr('estrutura "{0}": sala inválida ou repetida', [id]));
       if (r.tema !== undefined && (typeof r.tema !== 'string' || !temas[r.tema])) return bad(tr('estrutura "{0}": sala com tema desconhecido', [id]));
       rooms.add(r.id);
+    }
+    if (s.salao !== undefined && typeof s.salao !== 'boolean') return bad(tr('estrutura "{0}": "salao" precisa ser true ou false', [id]));
+  }
+  if (raw.rotas !== undefined) {
+    if (!Array.isArray(raw.rotas)) return bad(tr('"rotas" precisa ser uma lista'));
+    for (const r of raw.rotas as unknown[]) {
+      if (!isObject(r) || typeof r.sessao !== 'string' || !r.sessao || typeof r.sala !== 'string') return bad(tr('toda rota precisa de "sessao" e "sala"'));
+      const [sid, rid] = r.sala.split('/');
+      const home = (raw.estruturas as CampusStructure[]).find((e) => e.id === sid);
+      if (!home?.salas.some((x) => x.id === rid)) return bad(tr('rota "{0}": sala desconhecida', [r.sessao]));
     }
   }
   if (raw.personagens !== undefined) {
@@ -270,6 +284,8 @@ function seatCharacters(plan: CampusPlan, agents: readonly AgentInfo[]): AgentIn
   for (const a of agents) {
     const c = a.kind === 'main' && a.title ? plan.personagens?.find((p) => p.sala && patternMatches(p.sessao, a.title!)) : undefined;
     if (c?.sala) moved.set(a.id, `campus:${c.sala.replace('/', ':')}`);
+    const rota = !c && a.kind === 'main' && a.title ? plan.rotas?.find((p) => patternMatches(p.sessao, a.title!)) : undefined;
+    if (rota) moved.set(a.id, `campus:${rota.sala.replace('/', ':')}`);
   }
   return agents.map((a) => {
     const to = moved.get(a.id) ?? (a.parentId ? moved.get(a.parentId) : undefined);
@@ -295,14 +311,17 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
 
 /** Vagas reservadas por estrutura: abrir uma sala não empurra a estrutura vizinha do mesmo setor. */
 const WING_SLOTS = 6;
-/** Grade do campus: colunas 0-5 a oeste, 6-8 no centro e 9-14 a leste; a praça ocupa o centro da fileira 4. */
+/** Grade do campus: colunas 0-11 a oeste, 12-14 no centro e 15-26 a leste; a praça ocupa o centro da fileira 4. */
 export const CAMPUS_SLOT = 10000;
-export const CAMPUS_COLS = 15;
+export const CAMPUS_COLS = 27;
+/** Ultrawide: colunas 0-11 a oeste, 12-14 no centro e 15-26 a leste. */
+export const CAMPUS_WEST = 12;
+export const CAMPUS_EAST = 15;
 export const CAMPUS_ROWS = 9;
 export const CAMPUS_CORE_ROW = 3;
 export const CAMPUS_TOOLS_ROW = 5;
 /** Colunas do núcleo comum (recepção/banheiros e copa/lounge), na fileira acima da praça. */
-export const CAMPUS_CORE_COLS = [6, 7] as const;
+export const CAMPUS_CORE_COLS = [12, 13] as const;
 
 export function campusSlotAt(row: number, col: number, side: 0 | 1): number {
   return CAMPUS_SLOT + row * 100 + col * 2 + side;
@@ -326,6 +345,8 @@ export function campusSector(s: Pick<CampusStructure, 'x' | 'y' | 'w' | 'h'>): C
 interface CampusCell {
   row: number;
   slot: number;
+  /** Faixa de crescimento (fileira no setor reto, alcance no lado): estrutura nova começa numa faixa nova. */
+  band: number;
 }
 
 const range = (from: number, to: number): number[] => Array.from({ length: Math.abs(to - from) + 1 }, (_, i) => from + i * Math.sign(to - from));
@@ -341,23 +362,23 @@ function sectorCells(sector: CampusSector): CampusCell[] {
   const rows = north ? range(CAMPUS_CORE_ROW, 0) : south ? range(CAMPUS_TOOLS_ROW, CAMPUS_ROWS - 1) : [4];
   const west = sector.endsWith('o');
   const east = sector.endsWith('e') || sector === 'l';
-  const cols = west ? range(5, 0) : east ? range(9, CAMPUS_COLS - 1) : range(6, 8);
+  const cols = west ? range(CAMPUS_WEST - 1, 0) : east ? range(CAMPUS_EAST, CAMPUS_COLS - 1) : range(CAMPUS_WEST, CAMPUS_EAST - 1);
   const center = !west && !east;
   const out: (CampusCell & { key: number[] })[] = [];
   rows.forEach((row, j) =>
     cols.forEach((col, i) => {
-      if (row === CAMPUS_CORE_ROW && (CAMPUS_CORE_COLS as readonly number[]).includes(col)) return;
       // o lado do corredor virado para a praça vem primeiro
       for (const side of north ? ([1, 0] as const) : ([0, 1] as const)) {
         const near = side === (north ? 1 : 0) ? 0 : 1;
         // a tela é mais larga que alta: os lados crescem duas colunas para cada fileira
-        const reach = Math.max(Math.floor(i / 2), j);
-        const key = center ? [j, near, i] : [reach, i + j, near];
-        out.push({ row, slot: campusSlotAt(row, col, side), key });
+        // ultrawide: os lados enchem uma fileira coluna a coluna, para fora; cada estrutura começa numa coluna nova
+        const deep = j >= 1 ? 1 : 0;
+        const key = center ? [j, near, i] : [deep, i, j, near];
+        out.push({ row, slot: campusSlotAt(row, col, side), key, band: center ? j : deep * 100 + i });
       }
     }),
   );
-  out.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2]);
+  out.sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2] || (a.key[3] ?? 0) - (b.key[3] ?? 0));
   return out;
 }
 
@@ -395,14 +416,29 @@ export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapsh
     const list = cells.get(sector)!;
     let end = from + Math.max(WING_SLOTS, group.length + (group.length % 2));
     // setor reto: a próxima estrutura começa em outra fileira
-    if (sector === 'n' || sector === 's') while (end < list.length && list[end].row === list[end - 1]?.row) end++;
+    while (end < list.length && list[end].band === list[end - 1]?.band) end++;
     next.set(sector, end);
   };
   const dist = (s: CampusStructure) => Math.hypot(s.x + s.w / 2, s.y + s.h / 2);
+  const seated = seatCharacters(plan, snap.agents);
   [...plan.estruturas]
     .sort((a, b) => dist(a) - dist(b))
     .forEach((s) => wing(structureView(plan, snap, s.id).rooms.map((r) => ({ ...r, campusGroup: s.nome })), campusSector(s)));
   const emptiest = (['ne', 'no', 'se', 'so'] as const).reduce((a, b) => ((next.get(b) ?? 0) < (next.get(a) ?? 0) ? b : a));
   wing(snap.rooms.filter((r) => !structureForPath(plan, r.path)), emptiest);
-  return { ...snap, rooms, agents: seatCharacters(plan, snap.agents) };
+  // salão aberto: cada sala sabe se o vizinho é do mesmo salão (sem atravessar os passeios entre os grupos de colunas)
+  const halls = new Set(plan.estruturas.filter((s) => s.salao).map((s) => s.nome));
+  const bySlot = new Map(rooms.map((r) => [r.slot, r]));
+  const group = (col: number) => (col < CAMPUS_WEST ? 0 : col < CAMPUS_EAST ? 1 : 2);
+  const same = (r: RoomInfo, slot: number, col: number, col2: number) => {
+    const o = bySlot.get(slot);
+    return !!o && o.campusGroup === r.campusGroup && group(col) === group(col2);
+  };
+  const out = rooms.map((r) => {
+    if (!r.campusGroup || !halls.has(r.campusGroup)) return r;
+    const rel = r.slot - CAMPUS_SLOT;
+    const col = Math.floor((rel % 100) / 2);
+    return { ...r, campusHall: { l: col > 0 && same(r, r.slot - 2, col, col - 1), r: same(r, r.slot + 2, col, col + 1), x: same(r, r.slot ^ 1, col, col) } };
+  });
+  return { ...snap, rooms: out, agents: seated };
 }

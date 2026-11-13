@@ -3311,4 +3311,8 @@ export const EN: Readonly<Record<string, string>> = {
   "Dentro de {0}. Voltar ao campus": "Inside {0}. Back to the campus",
   "tema \"{0}\": estilo desconhecido": "theme \"{0}\": unknown style",
   "personagem \"{0}\": sala desconhecida": "character \"{0}\": unknown room",
+  "estrutura \"{0}\": \"salao\" precisa ser true ou false": "structure \"{0}\": \"salao\" must be true or false",
+  "\"rotas\" precisa ser uma lista": "\"rotas\" must be a list",
+  "toda rota precisa de \"sessao\" e \"sala\"": "every route needs \"sessao\" and \"sala\"",
+  "rota \"{0}\": sala desconhecida": "route \"{0}\": unknown room",
 };

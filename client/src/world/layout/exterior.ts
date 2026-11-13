@@ -2,7 +2,7 @@
 import type { WallStyle } from '../../art/api';
 import { mulberry32 } from '../../../../shared/hash';
 import { BUILDING_H, COL_W, CORE_COLS, CORRIDOR_Y, EXT_EAST, EXT_NORTH, EXT_SOUTH, EXT_WEST, SOUTH_Y, TILE } from '../constants';
-import { fountainBase, PLAZA, PLAZA_BEDS } from './campus';
+import { fountainBase } from './campus';
 import { inRect, slotAt, slotRect, slotSide } from './geometry';
 import type { ExteriorProp, FloorPatch, TileRect, WallItemPlacement, WallSegment } from './types';
 
@@ -133,22 +133,6 @@ export function layoutCampusExterior(rect: TileRect, occupied: readonly TileRect
     }
   }
   for (let x = bounds.x + 4; x < bounds.x + bounds.w; x += 10) props.push({ kind: 'lamp', x: px(x), y: px(south + 3) + 6, seed: x });
-  for (const [lx, ly] of PLAZA_BEDS) {
-    const x0 = PLAZA.x + lx;
-    const y0 = PLAZA.y + ly;
-    for (const [dx, dy] of [
-      [2, 4],
-      [8, 7],
-    ]) {
-      props.push({ kind: 'tree', x: px(x0 + dx), y: px(y0 + dy), seed: seed() });
-    }
-    for (const [dx, dy] of [
-      [6, 3],
-      [3, 7],
-    ]) {
-      props.push({ kind: rng() < 0.6 ? 'flowers' : 'bush', x: px(x0 + dx), y: px(y0 + dy), seed: seed() });
-    }
-  }
   const f = fountainBase();
   props.push({ kind: 'fountain', x: px(f.x), y: px(f.y), seed: 1 });
   const streetY = px(south + 4);

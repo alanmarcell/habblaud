@@ -1,13 +1,13 @@
 // Montagem do prédio: núcleo + corredor + salas de projeto -> grade de caminhabilidade e spots.
 import { FURNITURE } from '../../art/api';
-import { CAMPUS_CORE_COLS, CAMPUS_CORE_ROW, CAMPUS_ROWS } from '../../../../shared/campus';
-import { BUILDING_H, COL_W } from '../constants';
+import { CAMPUS_EAST, CAMPUS_ROWS, CAMPUS_WEST } from '../../../../shared/campus';
+import { BUILDING_H, COL_W, NORTH_Y, SOUTH_Y } from '../constants';
 import { BLOCKED, FREE, SEAT, WalkGrid } from '../path/grid';
 import { furnitureBlocks, furnitureIsSeat } from './builder';
 import { layoutCafe, layoutLounge, layoutReception, layoutRestroom } from './core';
-import { bandRect, campusBands, layoutBandCorridor, layoutPlaza, layoutTrunks, PLAZA, shiftArea, type CampusBand } from './campus';
+import { bandRect, campusBands, coreCorners, layoutBandCorridor, layoutPlaza, layoutTrunks, PLAZA, shiftArea, type CampusBand } from './campus';
 import { CORRIDOR_ID, layoutCorridor } from './corridor';
-import { buildingRect, campusColX, campusRowY, isCampusSlot } from './geometry';
+import { buildingRect, campusRowY, isCampusSlot } from './geometry';
 import type { AreaLayout, SpotDef, TileRect } from './types';
 
 export interface BuildingLayout {
@@ -65,16 +65,23 @@ let campusCoreCache: AreaLayout[] | null = null;
 
 function assembleCampus(cols: number, rooms: readonly AreaLayout[], version: number, slots: readonly number[]): BuildingLayout {
   const bands = campusBands(slots);
-  const shifted = (campusCoreCache ??= [...coreAreas().map((a) => shiftArea(a, campusColX(CAMPUS_CORE_COLS[0]), campusRowY(CAMPUS_CORE_ROW))), layoutPlaza()]);
+  // praça primeiro: as salas do núcleo, pintadas depois, abrem o próprio piso por cima do bloqueio dela
+  const shifted = (campusCoreCache ??= [
+    layoutPlaza(),
+    ...coreAreas().map((a, i) => {
+      const [x, y] = coreCorners()[i];
+      return shiftArea(a, x - a.rect.x, y - (a.rect.y === NORTH_Y ? NORTH_Y : SOUTH_Y));
+    }),
+  ]);
   const rects = [...bands.map(bandRect), PLAZA];
   const top = Math.min(...rects.map((r) => r.y));
   const bottom = Math.max(...rects.map((r) => r.y + r.h));
   const corridors = bands.map(layoutBandCorridor);
   const corridor = corridors.find((c) => c.id === CORRIDOR_ID)!;
+  const left = Math.min(...rects.map((r) => r.x)) - (bands.some((b) => b.first < CAMPUS_WEST) ? 0 : 6);
+  const right = Math.max(...rects.map((r) => r.x + r.w)) + (bands.some((b) => b.last >= CAMPUS_EAST) ? 0 : 6);
   const core = [...shifted, ...layoutTrunks(top, bottom), ...corridors.filter((c) => c !== corridor)];
   const all = [...core, corridor, ...rooms];
-  const left = Math.min(...rects.map((r) => r.x)) - (bands.some((b) => b.first < 6) ? 0 : 6);
-  const right = Math.max(...rects.map((r) => r.x + r.w)) + (bands.some((b) => b.last >= 9) ? 0 : 6);
   const grid = buildWalkGrid(cols, all, version, campusRowY(CAMPUS_ROWS));
   const spots: SpotDef[] = [];
   for (const a of all) spots.push(...a.spots);

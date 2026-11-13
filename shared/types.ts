@@ -211,6 +211,8 @@ export interface RoomInfo {
   campusSlot?: number;
   /** Estrutura da planta a que a sala pertence (só no navegador): vira a placa do prédio. */
   campusGroup?: string;
+  /** Sala de salão aberto, com vizinho do mesmo salão à esquerda, à direita e do outro lado do corredor. */
+  campusHall?: { l: boolean; r: boolean; x: boolean };
   /** Efeito visual temporário na sala (eventos do GitHub detectados nos transcripts; ver shared/github.ts). */
   effect?: RoomEffect;
 }

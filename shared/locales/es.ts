@@ -3312,4 +3312,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Dentro de {0}. Voltar ao campus": "Dentro de {0}. Volver al campus",
   "tema \"{0}\": estilo desconhecido": "tema \"{0}\": estilo desconocido",
   "personagem \"{0}\": sala desconhecida": "personaje \"{0}\": sala desconocida",
+  "estrutura \"{0}\": \"salao\" precisa ser true ou false": "estructura \"{0}\": \"salao\" debe ser true o false",
+  "\"rotas\" precisa ser uma lista": "\"rotas\" debe ser una lista",
+  "toda rota precisa de \"sessao\" e \"sala\"": "toda ruta necesita \"sessao\" y \"sala\"",
+  "rota \"{0}\": sala desconhecida": "ruta \"{0}\": sala desconocida",
 };

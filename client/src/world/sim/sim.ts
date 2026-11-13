@@ -271,7 +271,7 @@ export class Sim {
     const pinned = r.campusSlot;
     const taken = pinned !== undefined && [...this.rooms.values()].some((o) => o.phase !== 'gone' && o.slot === pinned);
     const slot = pinned !== undefined && !taken ? pinned : this.freeSlot();
-    const layout = layoutProjectRoom({ id: r.id, slot, seed: r.seed }, theme);
+    const layout = layoutProjectRoom({ id: r.id, slot, seed: r.seed, hall: r.campusHall }, theme);
     const rs = new RoomState(r, theme, layout, first ? 'ready' : 'building', now, first, slot);
     this.rooms.set(r.id, rs);
     return rs;
