@@ -23,6 +23,7 @@ import {
 } from '../../../shared/campus';
 import { tr } from '../../../shared/i18n';
 import type { RoomInfo } from '../../../shared/types';
+import { chefes } from '../world/chefes';
 import type { UiContext } from './context';
 import { h, iconButton } from './dom';
 
@@ -118,6 +119,7 @@ export class CampusPanel {
   private syncView(): void {
     const plan = this.state?.plan;
     if (!plan) return;
+    if (plan.salasFixas) chefes.start();
     const chars = JSON.stringify(plan.personagens ?? []);
     if (chars !== this.charsSig) {
       this.charsSig = chars;

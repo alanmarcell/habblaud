@@ -148,6 +148,10 @@ export interface AreaLayout {
   side?: 'north' | 'south';
   /** Tom (cor hex) aplicado de leve sobre o piso, para cada sala ter identidade própria. */
   floorTint?: string;
+  /** Força do tom do piso (0 a 1); padrão 0.1. */
+  floorTintK?: number;
+  /** Sala de tema do campus: a estação do ano não troca tapete nem parede. */
+  themed?: boolean;
   /** Retângulo (px) escurecido quando a luz está apagada. */
   shade?: { x: number; y: number; w: number; h: number };
   /** Retângulo (px) da placa com o nome. */

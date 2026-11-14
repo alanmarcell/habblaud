@@ -15,6 +15,7 @@ import { buildAnim } from './anim';
 import { drawFxBanner } from './github-fx';
 import type { HeadInfo, Renderer } from './renderer';
 import { tr } from '../../../../shared/i18n';
+import { chefes, clock, countWorkers, usd } from '../chefes';
 
 /** `?salas=0` na URL: só o nome do setor e da empresa, sem o rótulo de cada sala de worker (teste de leitura). */
 const HIDE_WORKER_NAMES = typeof location !== 'undefined' && /[?&]salas=0(&|$)/.test(location.search);
@@ -448,6 +449,52 @@ export class Overlay {
       }
     }
     this.drawGroupSigns();
+    this.drawBossBoards();
+  }
+
+  /** Números do quadro de cada sala de chefe, escritos na parede quando dá para ler. */
+  private drawBossBoards(): void {
+    const { ctx, camera } = this;
+    const zoom = camera.zoom;
+    for (const vis of this.renderer.areas.values()) {
+      const info = vis.room?.info;
+      if (!info?.campusBosses || !vis.room?.present || vis.room.ghost) continue;
+      for (const b of this.renderer.metricBoardRects(vis)) {
+        const boss = info.campusBosses[b.side];
+        const w = b.w * zoom;
+        const h = b.h * zoom;
+        const x = this.sx(b.x);
+        const y = this.sy(b.y);
+        if (!boss || h < 40 || x + w < 0 || x > camera.viewW || y + h < 0 || y > camera.viewH) continue;
+        const front = chefes.front(boss.front);
+        const workers = countWorkers([...this.sim.chars.values()].filter((c) => !c.leaving && c.info.kind === 'main' && boss.front && c.roomId.startsWith(`campus:${boss.front}:ilha-`)).map((c) => c.info.status));
+        const rows: [string, string][] = [
+          [tr('Workers'), `${workers.ativos} · ${workers.ociosos} · ${workers.parados}`],
+          [tr('Gasto hoje'), usd(front?.gasto_usd)],
+          [tr('Cartões'), front?.cartoes_abertos === undefined || front.cartoes_abertos === null ? '—' : String(front.cartoes_abertos)],
+          [tr('Handoff'), clock(front?.handoff_em)],
+        ];
+        const size = Math.max(7, Math.min(16, Math.floor(h / 6.2)));
+        const font = signFont(size);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.font = font;
+        ctx.fillStyle = '#f2c14e';
+        ctx.fillText(this.fit(font, boss.name, w - 6), x + 3, y + size + 1);
+        rows.forEach(([k, v], i) => {
+          const ry = y + (i + 2) * (size + 1) + 1;
+          ctx.fillStyle = '#9fb3c8';
+          ctx.fillText(k, x + 3, ry);
+          ctx.fillStyle = '#f5f1e6';
+          ctx.textAlign = 'right';
+          ctx.fillText(v, x + w - 3, ry);
+          ctx.textAlign = 'left';
+        });
+        ctx.restore();
+      }
+    }
   }
 
   /** Placa de cada estrutura do campus, acima da sala mais alta dela. */

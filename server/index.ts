@@ -341,6 +341,7 @@ const ticker = setInterval(() => {
 
 const api = createApiHandler({
   campus: new CampusStore(join(config.dataDir, 'campus.json')),
+  chefesFile: join(config.usageDir, 'chefes.json'),
   renameRoom: (id, name) => {
     const path = office.roomPath(id);
     if (!path) return undefined;

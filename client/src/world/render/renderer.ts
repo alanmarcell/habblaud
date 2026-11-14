@@ -747,6 +747,21 @@ export class Renderer {
     return { x: o.x + b.x, y: o.y + b.y, w: b.w, h: b.h };
   }
 
+  /** Retângulos (px de mundo) da área de texto dos quadros de métricas de uma sala de chefe, na ordem esquerda/direita. */
+  metricBoardRects(vis: AreaVis): { side: number; x: number; y: number; w: number; h: number }[] {
+    const out: { side: number; x: number; y: number; w: number; h: number }[] = [];
+    for (const it of vis.layout.wallItems) {
+      if (it.kind !== 'metric_board') continue;
+      const w = toWallVis(it, vis.id);
+      const s = wallSprites(this.art, 'metric_board', undefined, 0, w.seed);
+      const r = s?.base.rects?.board;
+      if (!s || !r) continue;
+      const o = wallItemOrigin(w, s.base);
+      out.push({ side: it.variant === '1' ? 1 : 0, x: o.x + r.x, y: o.y + r.y, w: r.w, h: r.h });
+    }
+    return out;
+  }
+
   /** Luminância média da área de texto da placa (para escolher a cor do texto). */
   signIsDark(vis: AreaVis): boolean {
     const s = vis.sign ? wallSprites(this.art, 'sign', vis.sign.variant, 0, vis.sign.seed) : null;

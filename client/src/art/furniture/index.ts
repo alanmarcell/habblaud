@@ -70,6 +70,8 @@ function build(kind: FurnitureKind, variant: string | undefined, state: number, 
       return T.easel();
     case 'moodboard':
       return T.moodboard();
+    case 'metric_board':
+      return T.metricBoard();
     case 'barrel':
       return T.barrel();
     case 'wine_rack':

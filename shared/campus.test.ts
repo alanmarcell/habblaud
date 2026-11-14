@@ -231,4 +231,20 @@ describe('salas fixas por frente', () => {
     expect(v.rooms.some((r) => r.id === 'cwd')).toBe(true);
     expect(v.agents[0].roomId).toBe('cwd');
   });
+
+  it('ala de diretoria: dois chefes por bloco de escritórios, o segundo vai ao bloco do primeiro', () => {
+    const p = { ...plan, estruturas: plan.estruturas.map((e) => (e.id === 'dir' ? { ...e, escritorios: true, salas: [{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }, { id: 'c', nome: 'C' }] } : e)), rotas: [{ sessao: 'chefe-b', sala: 'dir/b' }, { sessao: 'chefe-c', sala: 'dir/c' }] };
+    expect(parseCampus(p).ok).toBe(true);
+    const v = structureView(p, snap([main('1', 'chefe-b'), main('2', 'chefe-c')]), 'dir');
+    expect(v.rooms.map((r) => [r.id, r.name, r.campusOffices])).toEqual([['campus:dir:a', 'A · B', true], ['campus:dir:c', 'C', true]]);
+    expect(v.agents.map((a) => a.roomId)).toEqual(['campus:dir:a', 'campus:dir:c']);
+  });
+
+  it('por dentro, o salão tira as paredes entre as ilhas', () => {
+    const p = { ...plan, estruturas: plan.estruturas.map((e) => (e.id === 'garage' ? { ...e, ilhas: 4 } : e)) };
+    const r = structureView(p, snap([]), 'garage').rooms;
+    expect(r.length).toBe(4);
+    expect(r[0].campusHall).toEqual({ l: false, r: true, x: true });
+    expect(r[3].campusHall).toEqual({ l: true, r: false, x: true });
+  });
 });

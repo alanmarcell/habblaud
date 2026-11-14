@@ -20,6 +20,8 @@ export interface CampusRoom {
   nome: string;
   /** Sem tema: herda o da estrutura. */
   tema?: string;
+  /** Escritório de chefe: a estrutura da frente dele (os números do quadro da sala vêm dela). */
+  frente?: string;
 }
 
 /** `predio` tem forma fixa; `terreno` é aberto: o que nasce nele pode sair depois e virar estrutura própria. */
@@ -42,6 +44,8 @@ export interface CampusStructure {
   salao?: boolean;
   /** Salas fixas por frente: quantas ilhas de 6 lugares o salão tem no mínimo (cresce sozinho com os workers). */
   ilhas?: number;
+  /** As salas viram escritórios individuais, dois por bloco (ala de diretoria). */
+  escritorios?: boolean;
 }
 
 /** Frente: a sessão cujo título casa com `sessao` (com `*`, sem diferenciar maiúscula) trabalha na estrutura `estrutura`. */
@@ -134,9 +138,11 @@ export function parseCampus(raw: unknown): CampusParse {
     for (const r of s.salas as unknown[]) {
       if (!isObject(r) || !isName(r.id) || !isName(r.nome) || rooms.has(r.id)) return bad(tr('estrutura "{0}": sala inválida ou repetida', [id]));
       if (r.tema !== undefined && (typeof r.tema !== 'string' || !temas[r.tema])) return bad(tr('estrutura "{0}": sala com tema desconhecido', [id]));
+      if (r.frente !== undefined && !(raw.estruturas as CampusStructure[]).some((e) => e.id === r.frente)) return bad(tr('estrutura "{0}": a frente da sala precisa ser uma estrutura que exista', [id]));
       rooms.add(r.id);
     }
     if (s.salao !== undefined && typeof s.salao !== 'boolean') return bad(tr('estrutura "{0}": "salao" precisa ser true ou false', [id]));
+    if (s.escritorios !== undefined && typeof s.escritorios !== 'boolean') return bad(tr('estrutura "{0}": "escritorios" precisa ser true ou false', [id]));
     if (s.ilhas !== undefined && (!Number.isInteger(s.ilhas) || (s.ilhas as number) < 0 || (s.ilhas as number) > 12)) {
       return bad(tr('estrutura "{0}": "ilhas" precisa ser um número de 0 a 12', [id]));
     }
@@ -355,11 +361,18 @@ const ilhaId = (structure: string, n: number) => `campus:${structure}:ilha-${n}`
 function seatCharacters(plan: CampusPlan, agents: readonly AgentInfo[]): AgentInfo[] {
   const moved = new Map<string, string>();
   const pool = new Map<string, AgentInfo[]>();
+  /** Escritório individual: o bloco leva o id do primeiro dos dois. */
+  const room = (sala: string): string => {
+    const [sid, rid] = sala.split('/');
+    const st = plan.estruturas.find((e) => e.id === sid);
+    const i = st?.escritorios ? st.salas.findIndex((r) => r.id === rid) : -1;
+    return `campus:${sid}:${i >= 0 ? st!.salas[i - (i % 2)].id : rid}`;
+  };
   for (const a of agents) {
     const c = a.kind === 'main' && a.title ? plan.personagens?.find((p) => p.sala && patternMatches(p.sessao, a.title!)) : undefined;
-    if (c?.sala) moved.set(a.id, `campus:${c.sala.replace('/', ':')}`);
+    if (c?.sala) moved.set(a.id, room(c.sala));
     const rota = !c && a.kind === 'main' && a.title ? plan.rotas?.find((p) => patternMatches(p.sessao, a.title!)) : undefined;
-    if (rota) moved.set(a.id, `campus:${rota.sala.replace('/', ':')}`);
+    if (rota) moved.set(a.id, room(rota.sala));
     if (plan.salasFixas && a.kind === 'main' && !moved.has(a.id)) {
       const sid = (a.title ? frontOf(plan, a.title) : undefined) ?? plan.avulsos;
       if (sid) pool.set(sid, [...(pool.get(sid) ?? []), a]);
@@ -381,9 +394,21 @@ function fixedRooms(plan: CampusPlan, s: CampusStructure, seated: readonly Agent
   const prefix = ilhaId(s.id, 0).slice(0, -1);
   let n = s.ilhas ?? 0;
   for (const a of seated) if (a.roomId.startsWith(prefix)) n = Math.max(n, Number(a.roomId.slice(prefix.length)) || 0);
-  const rooms = s.salas.map((r) => ({ id: `campus:${s.id}:${r.id}`, name: r.nome, theme: plan.temas[r.tema ?? s.tema] ?? base }));
+  type Fixed = { id: string; name: string; theme: CampusTheme; offices?: boolean; bosses?: { id: string; name: string; front?: string }[] };
+  const rooms: Fixed[] = s.escritorios
+    ? s.salas.filter((_, i) => i % 2 === 0).map((r, i) => {
+        const pair = [r, s.salas[i * 2 + 1]].filter((x): x is CampusRoom => !!x);
+        return { id: `campus:${s.id}:${r.id}`, name: pair.map((x) => x.nome).join(' · '), theme: plan.temas[r.tema ?? s.tema] ?? base, offices: true, bosses: pair.map((x) => ({ id: x.id, name: x.nome, front: x.frente })) };
+      })
+    : s.salas.map((r) => ({ id: `campus:${s.id}:${r.id}`, name: r.nome, theme: plan.temas[r.tema ?? s.tema] ?? base }));
   for (let k = 1; k <= n; k++) rooms.push({ id: ilhaId(s.id, k), name: k === 1 ? s.nome : `${s.nome} ${k}`, theme: base });
-  return rooms.map((r, i): RoomInfo => ({ id: r.id, name: r.name, path: '', slot: i, seed: hashId(r.id), createdAt: 0, campusTheme: r.theme }));
+  return rooms.map((r, i): RoomInfo => ({ id: r.id, name: r.name, path: '', slot: i, seed: hashId(r.id), createdAt: 0, campusTheme: r.theme, ...(r.offices ? { campusOffices: true, campusBosses: r.bosses } : {}) }));
+}
+
+/** Salão aberto dentro de uma estrutura: cada ilha sabe se a vizinha (mesmo lado do corredor, ou do outro lado) é do salão. */
+function hallFlags(rooms: RoomInfo[]): RoomInfo[] {
+  const open = new Set(rooms.filter((r) => /:ilha-\d+$/.test(r.id)).map((r) => r.slot));
+  return rooms.map((r) => (open.has(r.slot) ? { ...r, campusHall: { l: open.has(r.slot - 2), r: open.has(r.slot + 2), x: open.has(r.slot ^ 1) } } : r));
 }
 
 /** O escritório visto de dentro de uma estrutura: as salas fixas dela, os projetos que caem nela e os seus agentes. */
@@ -393,7 +418,7 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
   const base = plan.temas[s.tema];
   if (plan.salasFixas) {
     const seated = seatCharacters(plan, snap.agents);
-    const rooms = fixedRooms(plan, s, seated);
+    const rooms = s.salao ? hallFlags(fixedRooms(plan, s, seated)) : fixedRooms(plan, s, seated);
     const ids = new Set(rooms.map((r) => r.id));
     return { ...snap, rooms, agents: seated.filter((a) => ids.has(a.roomId)) };
   }
@@ -551,8 +576,7 @@ export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapsh
       rooms.push({ ...r, slot, campusSlot: slot });
     });
     const list = cells.get(sector)!;
-    // salas fixas: o salão ocupa só as vagas dele (cresce pedindo ilhas); o resto do campus guarda 6 vagas para crescer
-    let end = from + Math.max(plan.salasFixas ? 0 : WING_SLOTS, group.length + (group.length % 2));
+    let end = from + Math.max(WING_SLOTS, group.length + (group.length % 2));
     // setor reto: a próxima estrutura começa em outra fileira
     while (end < list.length && list[end].band === list[end - 1]?.band) end++;
     next.set(sector, end);

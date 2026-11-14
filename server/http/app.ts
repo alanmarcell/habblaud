@@ -1,4 +1,5 @@
 // Rotas da API (/api/*). Respostas JSON; rotas desconhecidas -> 404 JSON.
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NAME_MAX, parseAppearanceParts, parseCharacterName, parseSeed } from '../../shared/appearance';
 import type { AccessInfo, AgentInfo, ModSummary, OfficeSnapshot, SourceInfo, UpdateStatus } from '../../shared/types';
@@ -80,6 +81,8 @@ export interface ApiDeps {
   renameRoom?: (id: string, name: string) => string | undefined;
   /** Planta do campus (GET e PUT /api/campus; campus/store.ts). Só pela porta local com Host local: tem os caminhos dos projetos. */
   campus?: CampusStore;
+  /** Arquivo com os números dos quadros das salas de chefe (o host grava; aqui só se lê). */
+  chefesFile?: string;
   /** Estatísticas do "Meu dia" (GET /api/stats, http/stats.ts). */
   stats?: DayStatsService;
   /** Verificação de versão nova no GitHub (GET /api/updates, POST /api/updates/check; updates/checker.ts). */
@@ -359,6 +362,19 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
         req.resume();
         sendJson(res, 403, { error: { code: 'local_only', message: tr('o Habblaud World só é usado pelo próprio computador (http://localhost)') } });
       } else deps.world(req, res, url);
+      return true;
+    }
+    if (path === '/api/chefes') {
+      req.resume();
+      if (!deps.chefesFile) sendJson(res, 404, { error: tr('rota desconhecida') });
+      else if (isRemote(req) || !isLoopbackHost(req.headers.host)) sendJson(res, 403, { error: tr('os números dos chefes só abrem pelo próprio computador (http://localhost)') });
+      else {
+        try {
+          sendJson(res, 200, JSON.parse(readFileSync(deps.chefesFile, 'utf8')));
+        } catch {
+          sendJson(res, 200, {});
+        }
+      }
       return true;
     }
     if (path === '/api/campus') {

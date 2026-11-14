@@ -195,12 +195,11 @@ function drawRawPainting(ctx: CanvasRenderingContext2D, s: Sprite, ox: number, o
 }
 
 /** Tom leve da sala sobre o piso (multiplicação: mantém veios e rejunte). */
-function tintFloor(ctx: CanvasRenderingContext2D, px: { x: number; y: number; w: number; h: number }, color: string): void {
+function tintFloor(ctx: CanvasRenderingContext2D, px: { x: number; y: number; w: number; h: number }, color: string, k = 0.1): void {
   const m = /^#?([0-9a-f]{6})$/i.exec(color.trim());
   if (!m) return;
   const n = parseInt(m[1], 16);
-  // mistura 10% da cor com branco: só um sopro de cor
-  const k = 0.1;
+  // mistura k da cor com branco (padrão 10%: só um sopro de cor)
   const ch = (v: number) => Math.round(255 + (v - 255) * k);
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
@@ -212,6 +211,7 @@ function tintFloor(ctx: CanvasRenderingContext2D, px: { x: number; y: number; w:
 export function buildAreaVis(art: ArtModule, layout: AreaLayout, room: RoomState | undefined, assets: WorldAssets | null, theme: SeasonalTheme = 'none'): AreaVis {
   const r = layout.rect;
   const px = { x: r.x * TILE, y: r.y * TILE, w: r.w * TILE, h: r.h * TILE };
+  const season: SeasonalTheme = layout.themed ? 'none' : theme;
 
   // ---- piso + tapetes
   const [floor, fctx] = makeCanvas(px.w, px.h);
@@ -224,24 +224,24 @@ export function buildAreaVis(art: ArtModule, layout: AreaLayout, room: RoomState
       fctx.fillRect(f.x, f.y, f.w, f.h);
     }
   }
-  if (layout.floorTint) tintFloor(fctx, px, layout.floorTint);
+  if (layout.floorTint) tintFloor(fctx, px, layout.floorTint, layout.floorTintK);
   for (const rug of layout.rugs) {
-    const color = seasonalRugColor(theme, rug.color);
+    const color = seasonalRugColor(season, rug.color);
     try {
       art.drawRug(fctx, rug.x, rug.y, rug.w, rug.h, color, rug.seed);
     } catch {
       fctx.fillStyle = color;
       fctx.fillRect(rug.x, rug.y, rug.w, rug.h);
     }
-    decorateSeasonalRug(fctx, theme, rug);
+    decorateSeasonalRug(fctx, season, rug);
   }
 
   // ---- paredes + itens de parede fixos
   const [walls, wctx] = makeCanvas(px.w, px.h + WALL_MARGIN);
   wctx.translate(-px.x, -px.y + WALL_MARGIN);
   const order = { face: 0, south: 1, cap: 2 } as const;
-  for (const w of [...layout.walls].sort((a, b) => order[a.kind] - order[b.kind])) drawWallSegment(art, wctx, { ...w, style: seasonalWallStyle(theme, w.style) });
-  for (const w of layout.walls) decorateSeasonalWall(wctx, theme, w);
+  for (const w of [...layout.walls].sort((a, b) => order[a.kind] - order[b.kind])) drawWallSegment(art, wctx, { ...w, style: seasonalWallStyle(season, w.style) });
+  for (const w of layout.walls) decorateSeasonalWall(wctx, season, w);
 
   const wallItems: WallVis[] = [];
   let sign: WallVis | undefined;

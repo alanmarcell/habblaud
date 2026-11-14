@@ -14,6 +14,7 @@ import { mulberry32 } from '../../../../shared/hash';
 import { DOOR_W, DOOR_X, TILE } from '../constants';
 import { AreaBuilder, type SpotOpts } from './builder';
 import { slotRect, slotSide } from './geometry';
+import { layoutOffices } from './offices';
 import type { AreaLayout, SpotDef, SpotKind } from './types';
 
 export interface RoomInput {
@@ -22,6 +23,10 @@ export interface RoomInput {
   seed: number;
   /** Salão aberto (sem parede do lado de quem é do mesmo salão). */
   hall?: { l: boolean; r: boolean; x: boolean };
+  /** Bloco de dois escritórios individuais (ala de diretoria). */
+  offices?: boolean;
+  /** Sala de tema do campus: o piso leva a cor do tema com força e a estação do ano não troca tapete nem parede. */
+  themed?: boolean;
 }
 
 const PLANTS_TALL = ['palm', 'ficus', 'monstera', 'bonsai'] as const;
@@ -89,6 +94,16 @@ const FRONT_WALL: Partial<Record<NonNullable<RoomTheme['estilo']>, FurnitureKind
 };
 
 export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout {
+  const out = layoutRoom(room, theme);
+  if (room.themed) {
+    out.themed = true;
+    out.floorTintK = 0.5;
+  }
+  return out;
+}
+
+function layoutRoom(room: RoomInput, theme: RoomTheme): AreaLayout {
+  if (room.offices) return layoutOffices(room, theme);
   const rect = slotRect(room.slot);
   const side = slotSide(room.slot);
   const rng = mulberry32(room.seed ^ 0x5eed);

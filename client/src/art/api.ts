@@ -206,7 +206,8 @@ export type FurnitureKind =
   | 'easel' // 1x1 prancheta de criação (agência).
   | 'moodboard' // 3 tiles. Moodboard na parede (agência).
   | 'barrel' // 1x1 barril de vinho (adega).
-  | 'wine_rack'; // 2x1 adega com garrafas.
+  | 'wine_rack' // 2x1 adega com garrafas.
+  | 'metric_board'; // 3 tiles. Quadro de métricas do chefe; rects.board = área onde o mundo escreve os números.
 
 export interface FurnitureDef {
   mount: 'floor' | 'wall';
@@ -295,6 +296,7 @@ export const FURNITURE: Readonly<Record<FurnitureKind, FurnitureDef>> = {
   moodboard: { mount: 'wall', footprint: { w: 3, h: 0 }, blocks: false },
   barrel: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
   wine_rack: { mount: 'floor', footprint: { w: 2, h: 1 }, blocks: true },
+  metric_board: { mount: 'wall', footprint: { w: 3, h: 0 }, blocks: false },
 };
 
 export type FloorKind =

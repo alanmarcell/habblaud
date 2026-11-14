@@ -283,3 +283,22 @@ export function wineRack(): BufFurniture {
   contact(b, 0, 14, 32, 4, 0.22);
   return { base: s };
 }
+
+// ------------------------------------------------------------------ quadro de métricas do chefe
+
+/** Painel escuro de parede; o mundo escreve os números em rects.board. */
+export function metricBoard(): BufFurniture {
+  const s = wallSheet(3);
+  const b = s.buf;
+  const x = 2;
+  const y = -29;
+  const w = 44;
+  const h = 26;
+  frame(b, x, y, w, h, ramp('#3a3f4b', 0.06));
+  b.rect(x + 1, y + 1, w - 2, h - 2, '#151b26');
+  b.hline(x + 1, x + w - 2, y + 1, '#2a3446');
+  b.outline();
+  wallShadow(b, x - 1, y - 1, w + 2, h + 2);
+  s.rects = { board: rectAt(s, x + 2, y + 2, w - 4, h - 4) };
+  return { base: s };
+}

@@ -211,6 +211,10 @@ export interface RoomInfo {
   createdAt: number;
   /** Cor da planta do campus para esta sala (só no navegador; o servidor nunca preenche). */
   campusTheme?: { parede: string; piso: string; fiosSoltos?: boolean; estilo?: CampusStyle };
+  /** Bloco de dois escritórios individuais, o de diretoria (só no navegador). */
+  campusOffices?: boolean;
+  /** Chefes dos dois escritórios do bloco, na ordem esquerda/direita, com a frente de cada um (só no navegador). */
+  campusBosses?: { id: string; name: string; front?: string }[];
   /** Vaga fixa na planta do campus (só no navegador): a sala não se muda para preencher buracos. */
   campusSlot?: number;
   /** Estrutura da planta a que a sala pertence (só no navegador): vira a placa do prédio. */
