@@ -441,7 +441,13 @@ export function structureView(plan: CampusPlan, snap: OfficeSnapshot, id: string
   const base = plan.temas[s.tema];
   if (plan.salasFixas) {
     const seated = seatCharacters(plan, snap.agents);
-    const rooms = s.salao ? hallFlags(fixedRooms(plan, s, seated)) : fixedRooms(plan, s, seated);
+    // por dentro, a estrutura é só o que é dela (as áreas comuns ficam na praça): as salas ocupam a fileira da praça, do
+    // lado oeste, a partir da calçada, e cada par de ilhas divide o corredor
+    const placed = fixedRooms(plan, s, seated).map((r, i): RoomInfo => {
+      const slot = campusSlotAt(CAMPUS_CORE_ROW + 1, CAMPUS_WEST - 1 - Math.floor(i / 2), (i % 2) as 0 | 1);
+      return { ...r, slot, campusSlot: slot };
+    });
+    const rooms = s.salao ? hallFlags(placed) : placed;
     const ids = new Set(rooms.map((r) => r.id));
     return { ...snap, rooms, agents: seated.filter((a) => ids.has(a.roomId)) };
   }

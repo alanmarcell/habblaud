@@ -465,28 +465,29 @@ export class Overlay {
         const h = b.h * zoom;
         const x = this.sx(b.x);
         const y = this.sy(b.y);
-        if (!boss || h < 40 || x + w < 0 || x > camera.viewW || y + h < 0 || y > camera.viewH) continue;
+        if (!boss || h < 26 || x + w < 0 || x > camera.viewW || y + h < 0 || y > camera.viewH) continue;
         const front = chefes.front(boss.front);
         const workers = boss.workers;
+        // só 2 números grandes (workers e cartões) para ler no zoom normal; o resto fica no clique
         const rows: [string, string][] = [
           [tr('Workers'), `${workers.ativos} · ${workers.ociosos} · ${workers.parados}`],
-          [tr('Gasto hoje'), usd(front?.gasto_usd)],
           [tr('Cartões'), front?.cartoes_abertos === undefined || front.cartoes_abertos === null ? '—' : String(front.cartoes_abertos)],
-          [tr('Handoff'), clock(front?.handoff_em)],
         ];
-        const size = Math.max(7, Math.min(16, Math.floor(h / 6.2)));
-        const font = signFont(size);
+        const small = Math.max(6, Math.min(12, Math.floor(h / 6)));
+        const big = Math.max(8, Math.min(22, Math.floor(h / 3.1)));
         ctx.save();
         ctx.beginPath();
         ctx.rect(x, y, w, h);
         ctx.clip();
-        ctx.font = font;
+        ctx.font = signFont(small);
         ctx.fillStyle = '#f2c14e';
-        ctx.fillText(this.fit(font, boss.name, w - 6), x + 3, y + size + 1);
+        ctx.fillText(this.fit(signFont(small), boss.name, w - 6), x + 3, y + small + 1);
         rows.forEach(([k, v], i) => {
-          const ry = y + (i + 2) * (size + 1) + 1;
+          const ry = y + small + 3 + (i + 1) * (big + 1) - 1;
+          ctx.font = signFont(Math.max(6, Math.floor(big * 0.55)));
           ctx.fillStyle = '#9fb3c8';
           ctx.fillText(k, x + 3, ry);
+          ctx.font = signFont(big);
           ctx.fillStyle = '#f5f1e6';
           ctx.textAlign = 'right';
           ctx.fillText(v, x + w - 3, ry);

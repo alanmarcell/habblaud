@@ -244,8 +244,10 @@ describe('salas fixas por frente', () => {
     const p = { ...plan, estruturas: plan.estruturas.map((e) => (e.id === 'garage' ? { ...e, ilhas: 4 } : e)) };
     const r = structureView(p, snap([]), 'garage').rooms;
     expect(r.length).toBe(4);
-    expect(r[0].campusHall).toEqual({ l: false, r: true, x: true });
-    expect(r[3].campusHall).toEqual({ l: true, r: false, x: true });
+    // ilhas 1 e 2 dividem o corredor; 3 e 4 ficam na coluna do lado, sem parede entre as colunas
+    expect(r[0].campusHall).toEqual({ l: true, r: false, x: true });
+    expect(r[3].campusHall).toEqual({ l: false, r: true, x: true });
+    expect(r.every((x) => x.campusSlot === x.slot)).toBe(true);
   });
 
   it('o bloco de escritórios conta os workers de cada frente (ativos, ociosos, parados)', () => {
