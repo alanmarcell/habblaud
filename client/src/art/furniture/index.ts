@@ -4,6 +4,7 @@ import { FURNITURE, type FurnitureKind } from '../api';
 import { trim, type BufFurniture } from '../core/sprite';
 import * as C from './common';
 import * as O from './office';
+import * as T from './themed';
 import * as W from './wall';
 
 /** Quantas variações de detalhes (seed) cada kind tem; os demais ignoram a seed. */
@@ -47,6 +48,32 @@ function build(kind: FurnitureKind, variant: string | undefined, state: number, 
       return O.filingCabinet();
     case 'printer':
       return O.printer();
+    case 'tire_stack':
+      return T.tireStack();
+    case 'tool_bench':
+      return T.toolBench();
+    case 'car_lift':
+      return T.carLift();
+    case 'camera_tripod':
+      return T.cameraTripod();
+    case 'studio_light':
+      return T.studioLight();
+    case 'green_screen':
+      return T.greenScreen();
+    case 'goal_board':
+      return T.goalBoard();
+    case 'phone_desk':
+      return T.phoneDesk();
+    case 'client_wall':
+      return T.clientWall();
+    case 'easel':
+      return T.easel();
+    case 'moodboard':
+      return T.moodboard();
+    case 'barrel':
+      return T.barrel();
+    case 'wine_rack':
+      return T.wineRack();
     case 'server_rack':
       return O.serverRack();
     case 'loose_wires':

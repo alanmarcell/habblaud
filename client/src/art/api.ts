@@ -23,6 +23,7 @@
 //   escuro (não preto); 3–4 tons por material; brilhos especulares; sombras de contato; muitos detalhes pequenos.
 
 import type { AppearanceParts } from '../../../shared/appearance';
+import type { CampusStyle } from '../../../shared/types';
 
 export const TILE = 16;
 
@@ -191,7 +192,21 @@ export type FurnitureKind =
   | 'sink' // 1x1 pia com gabinete (encostada na parede norte; use 'mirror' na parede acima).
   // --- recepção
   | 'reception_desk' // 3x1 balcão de recepção.
-  | 'bench'; // 2x1 banco de espera (assento, olhando para baixo).
+  | 'bench' // 2x1 banco de espera (assento, olhando para baixo).
+  // --- temas de frente (salas coletivas do campus)
+  | 'tire_stack' // 1x1 pilha de pneus (oficina).
+  | 'tool_bench' // 2x1 bancada com ferramentas (oficina).
+  | 'car_lift' // 3x2 elevador de carro com um carro suspenso (oficina).
+  | 'camera_tripod' // 1x1 câmera num tripé (estúdio).
+  | 'studio_light' // 1x1 refletor de estúdio (estúdio).
+  | 'green_screen' // 3 tiles. Fundo de croma na parede (estúdio).
+  | 'goal_board' // 3 tiles. Quadro de metas de vendas na parede.
+  | 'phone_desk' // 1x1 mesinha com telefone e headset (vendas).
+  | 'client_wall' // 3 tiles. Mural de fotos de clientes (atendimento).
+  | 'easel' // 1x1 prancheta de criação (agência).
+  | 'moodboard' // 3 tiles. Moodboard na parede (agência).
+  | 'barrel' // 1x1 barril de vinho (adega).
+  | 'wine_rack'; // 2x1 adega com garrafas.
 
 export interface FurnitureDef {
   mount: 'floor' | 'wall';
@@ -267,6 +282,19 @@ export const FURNITURE: Readonly<Record<FurnitureKind, FurnitureDef>> = {
   sink: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
   reception_desk: { mount: 'floor', footprint: { w: 3, h: 1 }, blocks: true },
   bench: { mount: 'floor', footprint: { w: 2, h: 1 }, blocks: false, seat: true },
+  tire_stack: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  tool_bench: { mount: 'floor', footprint: { w: 2, h: 1 }, blocks: true },
+  car_lift: { mount: 'floor', footprint: { w: 3, h: 2 }, blocks: true },
+  camera_tripod: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  studio_light: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  green_screen: { mount: 'wall', footprint: { w: 3, h: 0 }, blocks: false },
+  goal_board: { mount: 'wall', footprint: { w: 3, h: 0 }, blocks: false },
+  phone_desk: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  client_wall: { mount: 'wall', footprint: { w: 3, h: 0 }, blocks: false },
+  easel: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  moodboard: { mount: 'wall', footprint: { w: 3, h: 0 }, blocks: false },
+  barrel: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
+  wine_rack: { mount: 'floor', footprint: { w: 2, h: 1 }, blocks: true },
 };
 
 export type FloorKind =
@@ -323,7 +351,7 @@ export interface RoomTheme {
   deskVariant: string;
   chairVariant: string;
   /** Sala com cara própria (planta do campus): muda móveis e cantos, não só as cores. */
-  estilo?: 'executivo' | 'tecnico';
+  estilo?: CampusStyle;
 }
 
 /** Ícones pixel art pequenos (~8–12px) para estados acima da cabeça. */

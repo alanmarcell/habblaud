@@ -12,6 +12,8 @@ do meio (0.**3**.0).
 
 ### Novo
 
+- **Salas fixas por frente.** Com `"salasFixas": true` no `campus.json`, a sala vem da frente (o título da sessão), não da pasta: a lista `frentes` (`sessao` com `*`, sem diferenciar maiúscula, o padrão mais específico vence) leva a sessão à estrutura, `avulsos` recebe quem não tem frente e nenhuma sala nasce de pasta nova. O salão de cada frente é coletivo: a estrutura com `"salao": true` e `"ilhas": N` abre N ilhas de 6 lugares sem paredes entre elas e uma ilha nova abre quando as workers enchem a anterior. `rotas` e `personagens[].sala` continuam mandando (as salas de Boss ficam numa ala de diretoria, cada uma com sala própria). O papel sem personagem escrito no arquivo ganha nome, visual e seed fixos pelo título da sessão, então sobrevive a /clear, renovação e troca de id. Temas de frente novos em `estilo`: `oficina`, `audiovisual`, `vendas`, `atendimento`, `criacao`, `servidores` e `adega`, com móveis próprios (elevador de carro, pneus, câmera, croma, quadro de metas, mural de clientes, prancheta, moodboard, barris e adega).
+
 - **Salas de worker com nome de gente.** No campus, a sala de cada pasta de trabalho mostra a tarefa em 1 a 3 palavras ("Catálogo", "Testes balcão"), sem o prefixo da frente nem o número da issue. O campo opcional `nomes` do `campus.json` dá o nome à mão (pasta → nome). Com `?salas=0` na URL some o rótulo das salas de worker e ficam só o setor e a empresa.
 
 - **Planta do campus.** Um botão novo na barra abre a planta: empresas em prédios ou terrenos em volta de um jardim,

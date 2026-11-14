@@ -441,7 +441,8 @@ export class Overlay {
       if (room) {
         // endereço antigo de uma mudança: o nome já está na sala nova
         if (!room.present || room.ghost || (anim && anim.walls < 0.6)) continue;
-        if (!(HIDE_WORKER_NAMES && room.info.campusGroup && room.info.path)) this.drawRoomPill(room.info.name, cx, cy, colW - 8, room.accounts, this.countIn(room.id), room.theme.accent, room.lightOn);
+        // a ilha de um salão fixo não repete o nome: a placa da estrutura já nomeia o salão
+        if (!(HIDE_WORKER_NAMES && room.info.campusGroup && room.info.path) && !/:ilha-\d+$/.test(room.info.id)) this.drawRoomPill(room.info.name, cx, cy, colW - 8, room.accounts, this.countIn(room.id), room.theme.accent, room.lightOn);
       } else if (CORE_NAMES[vis.id]) {
         this.drawCorePill(CORE_NAMES[vis.id], cx, cy, colW - 8);
       }

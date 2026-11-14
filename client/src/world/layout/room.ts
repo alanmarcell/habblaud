@@ -32,7 +32,7 @@ const BEANBAGS = ['red', 'blue', 'yellow', 'green'] as const;
 /** Canto de reunião (assentos extras para subagentes). */
 export type MeetingStyle = 'table' | 'round' | 'lounge';
 /** Canto da parte de baixo da sala (linhas 9–10). */
-export type CornerStyle = 'rest' | 'print' | 'green' | 'standdesk' | 'stands' | 'racks';
+export type CornerStyle = 'rest' | 'print' | 'green' | 'standdesk' | 'stands' | 'racks' | 'oficina' | 'estudio' | 'vendas' | 'atend' | 'criacao' | 'adega';
 
 /** Variações sorteadas pela semente (exportado para testes). */
 export interface RoomVariant {
@@ -68,6 +68,26 @@ export function roomVariant(seed: number): RoomVariant {
   return { mirror, meeting, left, right };
 }
 
+/** Canto de cada tema de frente (os dois lados usam o mesmo tema; o desenho muda de lado a lado). */
+const FRONT_CORNER: Partial<Record<NonNullable<RoomTheme['estilo']>, CornerStyle>> = {
+  oficina: 'oficina',
+  audiovisual: 'estudio',
+  vendas: 'vendas',
+  atendimento: 'atend',
+  criacao: 'criacao',
+  adega: 'adega',
+};
+/** Item de parede do tema, no lugar da janela/pôster. */
+const FRONT_WALL: Partial<Record<NonNullable<RoomTheme['estilo']>, FurnitureKind>> = {
+  oficina: 'shelf_wall',
+  audiovisual: 'green_screen',
+  vendas: 'goal_board',
+  atendimento: 'client_wall',
+  criacao: 'moodboard',
+  servidores: 'tv',
+  adega: 'shelf_wall',
+};
+
 export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout {
   const rect = slotRect(room.slot);
   const side = slotSide(room.slot);
@@ -78,9 +98,12 @@ export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout
     v.meeting = 'lounge';
     v.left = 'green';
     v.right = 'green';
-  } else if (theme.estilo === 'tecnico') {
+  } else if (theme.estilo === 'tecnico' || theme.estilo === 'servidores') {
     v.left = 'racks';
     v.right = 'racks';
+  } else if (theme.estilo && theme.estilo in FRONT_CORNER) {
+    v.left = FRONT_CORNER[theme.estilo]!;
+    v.right = FRONT_CORNER[theme.estilo]!;
   }
   const b = new AreaBuilder(room.id, 'room', rect);
   const area = b.area;
@@ -141,16 +164,24 @@ export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout
   if (north) {
     wallItem('whiteboard', 4.5, undefined, { order: 0.6 });
     wallItem('clock', 10, undefined, { order: 0.7 });
-    wallItem('poster', 11.1, pick(POSTERS), { order: 0.5 });
-    wallItem('window', 12.75, undefined, { order: 0.4 });
+    const themed = theme.estilo ? FRONT_WALL[theme.estilo] : undefined;
+    if (themed) wallItem(themed, 12.75, undefined, { order: 0.4 });
+    else {
+      wallItem('poster', 11.1, pick(POSTERS), { order: 0.5 });
+      wallItem('window', 12.75, undefined, { order: 0.4 });
+    }
     // interruptor ao lado da porta, na mureta (por dentro)
     wallItem('light_switch', DOOR_X - 0.5, 'on', { ly: 12, on: 'south', order: 0.8 });
     spot('switch', DOOR_X - 1, 10, 'down', { dy: -1 });
   } else {
     wallItem('whiteboard', 2.5, undefined, { order: 0.6 });
     wallItem('light_switch', DOOR_X - 0.5, 'on', { order: 0.8 });
-    wallItem('clock', 12.3, undefined, { order: 0.7 });
-    wallItem('poster', 13.35, pick(POSTERS), { order: 0.5 });
+    const themed = theme.estilo ? FRONT_WALL[theme.estilo] : undefined;
+    if (themed) wallItem(themed, 14, undefined, { order: 0.5 });
+    else {
+      wallItem('clock', 12.3, undefined, { order: 0.7 });
+      wallItem('poster', 13.35, pick(POSTERS), { order: 0.5 });
+    }
     spot('switch', DOOR_X - 1, 2, 'up', { dy: -3 });
   }
   spot('whiteboard', north ? 4 : 2, 2, 'up', { dx: 8, dy: 2 });
@@ -240,6 +271,60 @@ export function layoutProjectRoom(room: RoomInput, theme: RoomTheme): AreaLayout
         // sala técnica: fileira de racks e fios soltos pelo chão
         for (let i = 0; i < 5; i++) furn('server_rack', x0 + i, 10, undefined, { order: o + i * 0.01 });
         furn('loose_wires', x0 + 1, 9, undefined, { order: o + 0.06 });
+        return;
+      }
+      case 'oficina': {
+        // oficina: bancada de ferramentas e pneus; no lado direito, o elevador com o carro
+        if (where === 'left') {
+          furn('tool_bench', x0, 10, undefined, { order: o });
+          furn('tire_stack', x0 + 2, 10, undefined, { order: o + 0.01 });
+          furn('tire_stack', x0 + 3, 10, undefined, { order: o + 0.02 });
+          furn('trash_bin', x0 + 4, 10, undefined, { order: o + 0.03 });
+        } else {
+          furn('car_lift', x0, 9, undefined, { order: o });
+          furn('tire_stack', x0 + 4, 10, undefined, { order: o + 0.01 });
+        }
+        return;
+      }
+      case 'estudio': {
+        // estúdio: câmeras e refletores; fios soltos no chão
+        furn(where === 'left' ? 'camera_tripod' : 'studio_light', x0 + 1, 10, undefined, { order: o });
+        furn(where === 'left' ? 'studio_light' : 'camera_tripod', x0 + 3, 10, undefined, { order: o + 0.01 });
+        furn('loose_wires', x0 + 1, 9, undefined, { order: o + 0.06 });
+        return;
+      }
+      case 'vendas': {
+        // salão de vendas: mesas de ligação
+        for (let i = 0; i < 4; i++) furn('phone_desk', x0 + i, 10, undefined, { order: o + i * 0.01 });
+        furn('plant_small', x0 + 4, 10, pick(PLANTS_SMALL), { order: o + 0.05 });
+        return;
+      }
+      case 'atend': {
+        // atendimento: mesas de headset e poltrona de espera
+        furn('phone_desk', x0, 10, undefined, { order: o });
+        furn('phone_desk', x0 + 1, 10, undefined, { order: o + 0.01 });
+        seat('nook', 'armchair', x0 + 3, 10, 'up', undefined, { order: o + 0.4 }, true);
+        furn('plant_tall', x0 + 4, 10, pick(PLANTS_TALL), { order: o + 0.02 });
+        return;
+      }
+      case 'criacao': {
+        // criação: pranchetas e estante de referências
+        furn('easel', x0, 10, undefined, { order: o });
+        furn('easel', x0 + 2, 10, undefined, { order: o + 0.01 });
+        furn('binder_shelf', x0 + 3, 10, undefined, { order: o + 0.02 });
+        furn('plant_small', x0 + 4, 10, pick(PLANTS_SMALL), { order: o + 0.03 });
+        return;
+      }
+      case 'adega': {
+        // adega: barris e garrafeira
+        if (where === 'left') {
+          furn('wine_rack', x0, 10, undefined, { order: o });
+          furn('barrel', x0 + 2, 10, undefined, { order: o + 0.01 });
+          furn('barrel', x0 + 3, 10, undefined, { order: o + 0.02 });
+        } else {
+          furn('barrel', x0, 10, undefined, { order: o });
+          furn('wine_rack', x0 + 3, 10, undefined, { order: o + 0.01 });
+        }
         return;
       }
       case 'print': {

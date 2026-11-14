@@ -127,6 +127,10 @@ export interface AgentStats {
   subagents: number;
 }
 
+/** Estilo dos móveis de uma sala do campus: muda o que há nela, não só as cores. */
+export type CampusStyle = 'executivo' | 'tecnico' | 'oficina' | 'audiovisual' | 'vendas' | 'atendimento' | 'criacao' | 'servidores' | 'adega';
+export const CAMPUS_STYLES: readonly CampusStyle[] = ['executivo', 'tecnico', 'oficina', 'audiovisual', 'vendas', 'atendimento', 'criacao', 'servidores', 'adega'];
+
 export interface AgentInfo {
   /**
    * Estável enquanto o agente existir. Claude Code: principal "<conta>:<pid>", sub "<sessionId>:<agentId>".
@@ -206,7 +210,7 @@ export interface RoomInfo {
   seed: number;
   createdAt: number;
   /** Cor da planta do campus para esta sala (só no navegador; o servidor nunca preenche). */
-  campusTheme?: { parede: string; piso: string; fiosSoltos?: boolean; estilo?: 'executivo' | 'tecnico' };
+  campusTheme?: { parede: string; piso: string; fiosSoltos?: boolean; estilo?: CampusStyle };
   /** Vaga fixa na planta do campus (só no navegador): a sala não se muda para preencher buracos. */
   campusSlot?: number;
   /** Estrutura da planta a que a sala pertence (só no navegador): vira a placa do prédio. */

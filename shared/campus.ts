@@ -5,14 +5,14 @@ import { parseAppearanceParts } from './appearance';
 import { hash32 } from './hash';
 import { tr } from './i18n';
 import { pickName } from './names';
-import type { AgentInfo, OfficeSnapshot, RoomInfo } from './types';
+import { CAMPUS_STYLES, type AgentInfo, type CampusStyle, type OfficeSnapshot, type RoomInfo } from './types';
 
 export interface CampusTheme {
   parede: string;
   piso: string;
   fiosSoltos?: boolean;
   /** Muda os móveis da sala no escritório, não só as cores. */
-  estilo?: 'executivo' | 'tecnico';
+  estilo?: CampusStyle;
 }
 
 export interface CampusRoom {
@@ -115,7 +115,7 @@ export function parseCampus(raw: unknown): CampusParse {
   if (!isObject(raw.temas) || !Array.isArray(raw.estruturas)) return bad(tr('a planta precisa de "temas" e "estruturas"'));
   for (const [id, t] of Object.entries(raw.temas)) {
     if (!isObject(t) || !COLOR.test(String(t.parede)) || !COLOR.test(String(t.piso))) return bad(tr('tema "{0}": parede e piso precisam ser cores #rrggbb', [id]));
-    if (t.estilo !== undefined && t.estilo !== 'executivo' && t.estilo !== 'tecnico') return bad(tr('tema "{0}": estilo desconhecido', [id]));
+    if (t.estilo !== undefined && !CAMPUS_STYLES.includes(t.estilo as CampusStyle)) return bad(tr('tema "{0}": estilo desconhecido', [id]));
   }
   const temas = raw.temas as Record<string, CampusTheme>;
   const seen = new Set<string>();
@@ -551,7 +551,8 @@ export function campusView(plan: CampusPlan, snap: OfficeSnapshot): OfficeSnapsh
       rooms.push({ ...r, slot, campusSlot: slot });
     });
     const list = cells.get(sector)!;
-    let end = from + Math.max(WING_SLOTS, group.length + (group.length % 2));
+    // salas fixas: o salão ocupa só as vagas dele (cresce pedindo ilhas); o resto do campus guarda 6 vagas para crescer
+    let end = from + Math.max(plan.salasFixas ? 0 : WING_SLOTS, group.length + (group.length % 2));
     // setor reto: a próxima estrutura começa em outra fileira
     while (end < list.length && list[end].band === list[end - 1]?.band) end++;
     next.set(sector, end);
