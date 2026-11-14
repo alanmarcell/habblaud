@@ -14,6 +14,7 @@ import type { Selection, WorldApi } from '../world/api';
 import type { PanelName, TerminalRouter, UiComponent, UiContext } from './context';
 import { CampusPanel } from './campus';
 import { DayLauncher } from './daystats-launcher';
+import { BossBoardDialog } from './bossboard';
 import { RoomRenamer } from './roomrename';
 import { h } from './dom';
 import { Drawer } from './drawer';
@@ -283,6 +284,9 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi,
   const renamer = new RoomRenamer(ctx);
   ctx.renameRoom = (id, at) => renamer.open(id, at);
   world.onRoomContextMenu?.((id, at) => renamer.open(id, at));
+  const bossBoard = new BossBoardDialog();
+  root.append(bossBoard.el);
+  world.onBossBoardClick?.((b) => bossBoard.open(b));
   const empty = new EmptyState(ctx);
   const banner = new ConnectionBanner(ctx);
   const update = new UpdateBanner(store);

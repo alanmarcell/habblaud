@@ -247,4 +247,11 @@ describe('salas fixas por frente', () => {
     expect(r[0].campusHall).toEqual({ l: false, r: true, x: true });
     expect(r[3].campusHall).toEqual({ l: true, r: false, x: true });
   });
+
+  it('o bloco de escritórios conta os workers de cada frente (ativos, ociosos, parados)', () => {
+    const p = { ...plan, estruturas: plan.estruturas.map((e) => (e.id === 'dir' ? { ...e, escritorios: true, salas: [{ id: 'g', nome: 'Garage', frente: 'garage' }] } : e)) };
+    const agents = ['working', 'shell', 'idle', 'waiting'].map((status, i) => ({ ...main(String(i), `acme-car-w${i}`), status }));
+    const room = structureView(p, snap(agents), 'dir').rooms[0];
+    expect(room.campusBosses?.[0]).toMatchObject({ id: 'g', front: 'garage', workers: { ativos: 2, ociosos: 1, parados: 1 } });
+  });
 });

@@ -1,12 +1,6 @@
 // Números do quadro de cada sala de chefe. Os de fora do Habblaud vêm do arquivo <usageDir>/chefes.json, que o host
 // grava a cada 5 min (o servidor só lê); os workers vêm do próprio escritório. Sem fonte, "—": nunca se inventa número.
 
-/** Um número com a hora em que foi lido (epoch ms). */
-export interface Reading<T> {
-  valor: T | null;
-  em?: number;
-}
-
 /** O que o host grava por frente (id da estrutura do campus). Todo campo é opcional: faltou, vira "—". */
 export interface FrontMetrics {
   gasto_usd?: number | null;
@@ -23,6 +17,8 @@ export interface ChefesFile {
   gerado_em?: number;
   frentes?: Record<string, FrontMetrics>;
 }
+
+import type { WorkerCounts } from '../../../shared/campus';
 
 const REFRESH_MS = 5 * 60_000;
 
@@ -68,19 +64,9 @@ export const clock = (ms: number | undefined | null): string =>
 
 export const usd = (v: number | null | undefined): string => (v === null || v === undefined ? '—' : `US$ ${v.toFixed(2).replace('.', ',')}`);
 
-export interface WorkerCounts {
-  ativos: number;
-  ociosos: number;
-  parados: number;
-}
-
-/** Ativos (trabalhando ou esperando shell), ociosos (parados sem tarefa ou concluídos) e parados (esperando você ou fora do ar). */
-export function countWorkers(statuses: Iterable<string>): WorkerCounts {
-  const out = { ativos: 0, ociosos: 0, parados: 0 };
-  for (const st of statuses) {
-    if (st === 'working' || st === 'shell') out.ativos++;
-    else if (st === 'idle' || st === 'done') out.ociosos++;
-    else out.parados++;
-  }
-  return out;
+/** O que o clique no quadro mostra: a frente do chefe e os workers de agora (o que o host leu vem do arquivo). */
+export interface BossBoardDetail {
+  name: string;
+  front?: string;
+  workers: WorkerCounts;
 }

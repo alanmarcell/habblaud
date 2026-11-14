@@ -214,7 +214,7 @@ export interface RoomInfo {
   /** Bloco de dois escritórios individuais, o de diretoria (só no navegador). */
   campusOffices?: boolean;
   /** Chefes dos dois escritórios do bloco, na ordem esquerda/direita, com a frente de cada um (só no navegador). */
-  campusBosses?: { id: string; name: string; front?: string }[];
+  campusBosses?: { id: string; name: string; front?: string; workers: { ativos: number; ociosos: number; parados: number } }[];
   /** Vaga fixa na planta do campus (só no navegador): a sala não se muda para preencher buracos. */
   campusSlot?: number;
   /** Estrutura da planta a que a sala pertence (só no navegador): vira a placa do prédio. */

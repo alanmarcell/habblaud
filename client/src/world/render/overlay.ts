@@ -15,7 +15,7 @@ import { buildAnim } from './anim';
 import { drawFxBanner } from './github-fx';
 import type { HeadInfo, Renderer } from './renderer';
 import { tr } from '../../../../shared/i18n';
-import { chefes, clock, countWorkers, usd } from '../chefes';
+import { chefes, clock, usd } from '../chefes';
 
 /** `?salas=0` na URL: só o nome do setor e da empresa, sem o rótulo de cada sala de worker (teste de leitura). */
 const HIDE_WORKER_NAMES = typeof location !== 'undefined' && /[?&]salas=0(&|$)/.test(location.search);
@@ -467,7 +467,7 @@ export class Overlay {
         const y = this.sy(b.y);
         if (!boss || h < 40 || x + w < 0 || x > camera.viewW || y + h < 0 || y > camera.viewH) continue;
         const front = chefes.front(boss.front);
-        const workers = countWorkers([...this.sim.chars.values()].filter((c) => !c.leaving && c.info.kind === 'main' && boss.front && c.roomId.startsWith(`campus:${boss.front}:ilha-`)).map((c) => c.info.status));
+        const workers = boss.workers;
         const rows: [string, string][] = [
           [tr('Workers'), `${workers.ativos} · ${workers.ociosos} · ${workers.parados}`],
           [tr('Gasto hoje'), usd(front?.gasto_usd)],

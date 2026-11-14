@@ -11175,3 +11175,11 @@ html.is-replay #world {
 .ui-campus-input { padding: 6px 8px; color: inherit; font: inherit; background: var(--ui-bg-soft); border: 0; }
 .ui-campus-badge { position: fixed; top: 56px; left: 50%; z-index: 30; padding: 4px 10px; color: var(--ui-text); font: inherit; font-size: 12px; cursor: pointer; background: var(--ui-bg-solid); border: 1px solid var(--ui-line-strong); transform: translateX(-50%); }
 .ui-campus-badge[hidden] { display: none; }
+
+/* Detalhe do quadro de métricas de uma sala de chefe */
+.ui-bossboard { background: var(--ui-bg-solid); color: var(--ui-text); border: 1px solid var(--ui-line-strong); border-radius: 10px; padding: 16px 20px; min-width: 420px; }
+.ui-bossboard::backdrop { background: rgba(0, 0, 0, 0.5); }
+.ui-bossboard__title { margin: 0 0 10px; font-size: 18px; }
+.ui-bossboard__head { font-size: 11px; color: #9fb3c8; margin-bottom: 4px; }
+.ui-bossboard__row { display: grid; grid-template-columns: 1fr auto 90px; gap: 12px; padding: 4px 0; border-top: 1px solid #222b3a; align-items: baseline; }
+.ui-bossboard__row small { color: #9fb3c8; text-align: right; }

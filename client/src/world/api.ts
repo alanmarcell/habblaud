@@ -55,6 +55,8 @@ export interface SoundCue {
   count?: number;
 }
 
+import type { BossBoardDetail } from './chefes';
+
 export interface WorldApi {
   /** Seleciona (ou limpa) um agente/sala. `focus` move a câmera até ele. */
   select(sel: Selection, opts?: { focus?: boolean }): void;
@@ -85,6 +87,8 @@ export interface WorldApi {
    */
   social?(agentId: string): AgentSocial | null;
   /** (Opcional, aditivo) Botão direito numa sala do escritório: id da sala e o ponto do clique (px da janela). */
+  /** Clique no quadro de métricas de uma sala de chefe. */
+  onBossBoardClick?(cb: (b: BossBoardDetail) => void): () => void;
   onRoomContextMenu?(cb: (roomId: string, at: { x: number; y: number }) => void): () => void;
   /** (Opcional, aditivo) Acontecimentos sociais (partidas e apostas) para o feed. */
   onSocialEvent?(cb: (e: SocialEvent) => void): () => void;

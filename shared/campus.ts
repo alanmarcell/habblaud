@@ -80,6 +80,23 @@ export interface CampusPlan {
   avulsos?: string;
 }
 
+export interface WorkerCounts {
+  ativos: number;
+  ociosos: number;
+  parados: number;
+}
+
+/** Ativos (trabalhando ou esperando shell), ociosos (sem tarefa ou concluídos) e parados (esperando você ou fora do ar). */
+export function countWorkers(statuses: Iterable<string>): WorkerCounts {
+  const out = { ativos: 0, ociosos: 0, parados: 0 };
+  for (const st of statuses) {
+    if (st === 'working' || st === 'shell') out.ativos++;
+    else if (st === 'idle' || st === 'done') out.ociosos++;
+    else out.parados++;
+  }
+  return out;
+}
+
 /** Lugares por ilha de trabalho (a ilha da sala de projeto tem 6 mesas). */
 export const ISLAND_SEATS = 6;
 
@@ -388,17 +405,23 @@ function seatCharacters(plan: CampusPlan, agents: readonly AgentInfo[]): AgentIn
   });
 }
 
+/** Workers (agentes principais) sentados no salão de uma frente. */
+function frontWorkers(seated: readonly AgentInfo[], front: string | undefined): WorkerCounts {
+  const prefix = front ? `campus:${front}:ilha-` : undefined;
+  return countWorkers(seated.filter((a) => a.kind === 'main' && prefix && a.roomId.startsWith(prefix)).map((a) => a.status));
+}
+
 /** Salas fixas de uma estrutura no modo salas fixas: as do arquivo, mais as ilhas do salão (as que o arquivo pede ou os workers enchem). */
 function fixedRooms(plan: CampusPlan, s: CampusStructure, seated: readonly AgentInfo[]): RoomInfo[] {
   const base = plan.temas[s.tema];
   const prefix = ilhaId(s.id, 0).slice(0, -1);
   let n = s.ilhas ?? 0;
   for (const a of seated) if (a.roomId.startsWith(prefix)) n = Math.max(n, Number(a.roomId.slice(prefix.length)) || 0);
-  type Fixed = { id: string; name: string; theme: CampusTheme; offices?: boolean; bosses?: { id: string; name: string; front?: string }[] };
+  type Fixed = { id: string; name: string; theme: CampusTheme; offices?: boolean; bosses?: { id: string; name: string; front?: string; workers: WorkerCounts }[] };
   const rooms: Fixed[] = s.escritorios
     ? s.salas.filter((_, i) => i % 2 === 0).map((r, i) => {
         const pair = [r, s.salas[i * 2 + 1]].filter((x): x is CampusRoom => !!x);
-        return { id: `campus:${s.id}:${r.id}`, name: pair.map((x) => x.nome).join(' · '), theme: plan.temas[r.tema ?? s.tema] ?? base, offices: true, bosses: pair.map((x) => ({ id: x.id, name: x.nome, front: x.frente })) };
+        return { id: `campus:${s.id}:${r.id}`, name: pair.map((x) => x.nome).join(' · '), theme: plan.temas[r.tema ?? s.tema] ?? base, offices: true, bosses: pair.map((x) => ({ id: x.id, name: x.nome, front: x.frente, workers: frontWorkers(seated, x.frente) })) };
       })
     : s.salas.map((r) => ({ id: `campus:${s.id}:${r.id}`, name: r.nome, theme: plan.temas[r.tema ?? s.tema] ?? base }));
   for (let k = 1; k <= n; k++) rooms.push({ id: ilhaId(s.id, k), name: k === 1 ? s.nome : `${s.nome} ${k}`, theme: base });

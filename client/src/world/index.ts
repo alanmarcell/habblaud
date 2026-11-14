@@ -17,6 +17,7 @@ import { Overlay } from './render/overlay';
 import { Renderer } from './render/renderer';
 import { Sim, type VisitLight } from './sim/sim';
 import { NO_INTENT, VISITOR_ID, visitorInfo, type VisitorIntent } from './sim/visitor';
+import type { BossBoardDetail } from './chefes';
 import { SoundCues } from './sound-cues';
 
 export * from './api';
@@ -66,6 +67,7 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
   const hoverCbs = new Set<(id: string | null) => void>();
   const socialCbs = new Set<(e: SocialEvent) => void>();
   const soundCbs = new Set<(c: SoundCue) => void>();
+  const boardCbs = new Set<(b: BossBoardDetail) => void>();
   const roomMenuCbs = new Set<(roomId: string, at: { x: number; y: number }) => void>();
   let cues = new SoundCues(sim, camera);
   let selection: Selection = null;
@@ -203,6 +205,22 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
     return null;
   };
 
+  /** Clique no quadro de métricas de uma sala de chefe: abre o detalhe e diz que tratou o clique. */
+  const boardClick = (at: { x: number; y: number }): boolean => {
+    const w = camera.screenToWorld(at.x, at.y);
+    for (const vis of renderer.areas.values()) {
+      const boss = vis.room?.info.campusBosses;
+      if (!boss) continue;
+      for (const b of renderer.metricBoardRects(vis)) {
+        if (w.x < b.x || w.x > b.x + b.w || w.y < b.y || w.y > b.y + b.h || !boss[b.side]) continue;
+        const target = boss[b.side];
+        boardCbs.forEach((cb) => cb({ name: target.name, front: target.front, workers: target.workers }));
+        return true;
+      }
+    }
+    return false;
+  };
+
   const setHover = (id: string | null) => {
     if (id === hover) return;
     hover = id;
@@ -225,7 +243,11 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
 
   const detachInput = attachInput(canvas, camera, {
     pick,
-    click: (hit, at) => (visitMode ? visitClick(hit, at) : setSelection(hit)),
+    click: (hit, at) => {
+      if (boardCbs.size && boardClick(at)) return;
+      if (visitMode) visitClick(hit, at);
+      else setSelection(hit);
+    },
     doubleClick: (hit) => {
       if (hit?.type === 'agent') {
         setSelection(hit);
@@ -443,6 +465,10 @@ export function createWorld(canvas: HTMLCanvasElement, store: OfficeStore, o: Cr
       return p;
     },
     social: (id) => sim.social.info(id),
+    onBossBoardClick: (cb) => {
+      boardCbs.add(cb);
+      return () => void boardCbs.delete(cb);
+    },
     onRoomContextMenu: (cb) => {
       roomMenuCbs.add(cb);
       return () => void roomMenuCbs.delete(cb);
