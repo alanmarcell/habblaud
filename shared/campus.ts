@@ -378,12 +378,9 @@ const ilhaId = (structure: string, n: number) => `campus:${structure}:ilha-${n}`
 function seatCharacters(plan: CampusPlan, agents: readonly AgentInfo[]): AgentInfo[] {
   const moved = new Map<string, string>();
   const pool = new Map<string, AgentInfo[]>();
-  /** Escritório individual: o bloco leva o id do primeiro dos dois. */
   const room = (sala: string): string => {
     const [sid, rid] = sala.split('/');
-    const st = plan.estruturas.find((e) => e.id === sid);
-    const i = st?.escritorios ? st.salas.findIndex((r) => r.id === rid) : -1;
-    return `campus:${sid}:${i >= 0 ? st!.salas[i - (i % 2)].id : rid}`;
+    return `campus:${sid}:${rid}`;
   };
   for (const a of agents) {
     const c = a.kind === 'main' && a.title ? plan.personagens?.find((p) => p.sala && patternMatches(p.sessao, a.title!)) : undefined;
@@ -419,10 +416,7 @@ function fixedRooms(plan: CampusPlan, s: CampusStructure, seated: readonly Agent
   for (const a of seated) if (a.roomId.startsWith(prefix)) n = Math.max(n, Number(a.roomId.slice(prefix.length)) || 0);
   type Fixed = { id: string; name: string; theme: CampusTheme; offices?: boolean; bosses?: { id: string; name: string; front?: string; workers: WorkerCounts }[] };
   const rooms: Fixed[] = s.escritorios
-    ? s.salas.filter((_, i) => i % 2 === 0).map((r, i) => {
-        const pair = [r, s.salas[i * 2 + 1]].filter((x): x is CampusRoom => !!x);
-        return { id: `campus:${s.id}:${r.id}`, name: pair.map((x) => x.nome).join(' · '), theme: plan.temas[r.tema ?? s.tema] ?? base, offices: true, bosses: pair.map((x) => ({ id: x.id, name: x.nome, front: x.frente, workers: frontWorkers(seated, x.frente) })) };
-      })
+    ? s.salas.map((r) => ({ id: `campus:${s.id}:${r.id}`, name: r.nome, theme: plan.temas[r.tema ?? s.tema] ?? base, offices: true, bosses: [{ id: r.id, name: r.nome, front: r.frente, workers: frontWorkers(seated, r.frente) }] }))
     : s.salas.map((r) => ({ id: `campus:${s.id}:${r.id}`, name: r.nome, theme: plan.temas[r.tema ?? s.tema] ?? base }));
   for (let k = 1; k <= n; k++) rooms.push({ id: ilhaId(s.id, k), name: k === 1 ? s.nome : `${s.nome} ${k}`, theme: base });
   return rooms.map((r, i): RoomInfo => ({ id: r.id, name: r.name, path: '', slot: i, seed: hashId(r.id), createdAt: 0, campusTheme: r.theme, ...(r.offices ? { campusOffices: true, campusBosses: r.bosses } : {}) }));
